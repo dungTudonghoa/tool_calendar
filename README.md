@@ -21,7 +21,7 @@ More context: [Requirements](docs/requirement.md) · [UI/behavior design](docs/d
 
 ```text
 .
-├── AGENT.md                       # 181-line contributor contract
+├── AGENT.md                       # 190-line contributor contract
 ├── README.md
 ├── src/
 │   ├── tool_calendar/             # Python package: domain, OAuth, API, storage, CLI
