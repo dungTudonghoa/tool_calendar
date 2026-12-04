@@ -19,6 +19,7 @@ from googleapiclient.discovery import build
 
 from .core import TIME_ZONE
 from .private_files import write_private_text
+from .sheet_layout import block_style_requests
 from .google_calendar import CONFIG_DIR, SCOPES, get_service, list_calendars, list_events
 
 SPREADSHEET_ID = os.getenv("TOOL_CALENDAR_SPREADSHEET_ID", "")
@@ -129,18 +130,20 @@ def sheet_serial(day: date) -> int:
 
 
 def build_requests(entries: list[LogEntry], start_row: int, grid_rows: int) -> list[dict[str, Any]]:
+    """Append a separated header → tasks → daily summary block."""
     if not entries:
         return []
-    required_rows = start_row + len(entries) - 1
+    data_start = start_row + 1
+    last_row = data_start + len(entries)
     requests: list[dict[str, Any]] = []
-    if required_rows > grid_rows:
+    if last_row > grid_rows:
         requests.append({"appendDimension": {
             "sheetId": TARGET_SHEET_ID, "dimension": "ROWS",
-            "length": required_rows - grid_rows,
+            "length": last_row - grid_rows,
         }})
     left_rows, right_rows = [], []
     for index, entry in enumerate(entries):
-        row = start_row + index
+        row = data_start + index
         left_rows.append({"values": [
             {"userEnteredValue": {"numberValue": index + 1}},
             {"userEnteredValue": {"stringValue": entry.title}},
@@ -152,18 +155,14 @@ def build_requests(entries: list[LogEntry], start_row: int, grid_rows: int) -> l
             {"userEnteredValue": {"formulaValue": f'=IF(E{row}="","",D{row}-F{row})'}},
             {"userEnteredValue": {"stringValue": entry.notes}},
         ]})
+    requests.extend(block_style_requests(TARGET_SHEET_ID, start_row, len(entries)))
     requests.extend([
-        {"updateCells": {"start": {"sheetId": TARGET_SHEET_ID, "rowIndex": start_row - 1,
-                                   "columnIndex": 0}, "rows": left_rows, "fields": "userEnteredValue"}},
-        {"updateCells": {"start": {"sheetId": TARGET_SHEET_ID, "rowIndex": start_row - 1,
-                                   "columnIndex": 5}, "rows": right_rows, "fields": "userEnteredValue"}},
-        {"repeatCell": {
-            "range": {"sheetId": TARGET_SHEET_ID, "startRowIndex": start_row - 1,
-                      "endRowIndex": start_row - 1 + len(entries),
-                      "startColumnIndex": 2, "endColumnIndex": 3},
-            "cell": {"userEnteredFormat": {"numberFormat": {"type": "DATE", "pattern": "dd/MM/yyyy"}}},
-            "fields": "userEnteredFormat.numberFormat",
-        }},
+        {"updateCells": {"start": {"sheetId": TARGET_SHEET_ID,
+                                    "rowIndex": data_start - 1, "columnIndex": 0},
+                         "rows": left_rows, "fields": "userEnteredValue"}},
+        {"updateCells": {"start": {"sheetId": TARGET_SHEET_ID,
+                                    "rowIndex": data_start - 1, "columnIndex": 5},
+                         "rows": right_rows, "fields": "userEnteredValue"}},
     ])
     return requests
 
@@ -176,7 +175,7 @@ def sync_day(calendar: Any, sheets: Any, calendar_ids: list[str], day: date,
     sheet_id, grid_rows = inspect_target(sheets)
     rows, known = existing_rows(sheets, grid_rows)
     pending = [entry for entry in entries if entry.key not in known]
-    starting = append_start_row(rows)
+    starting = append_start_row(rows) + 1  # Leave one blank separator row.
     if apply and pending:
         requests = build_requests(pending, starting, grid_rows)
         sheets.spreadsheets().batchUpdate(

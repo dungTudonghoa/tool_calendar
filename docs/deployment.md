@@ -58,6 +58,13 @@ import **2026-12-04**, and so on. The first eligible day is **2026-12-03**
 (`INITIAL_DATE`); only dates that have ended can be imported. The timer is
 separate from the browser's read-only `/api/data/refresh` action.
 
+Each imported day now uses the established December template: a dark-blue
+8-column header, blue date cells, a human-entered percentage column E, and
+a yellow **Tổng kết** row with formulas in F/G. The summary stays blank until
+at least one efficiency is supplied. The original two manually filled groups
+and the month calendar in columns L:N are not modified. Notes in H are clipped
+on screen, but keep their full private deduplication key in the cell value.
+
 The timer's `Persistent=true` catches missed activations when the user service
 becomes active. The private `data/sheets_sync_state.json` records the last
 successful day. Each Sheet row uses a deterministic `sync_key` in column H so
