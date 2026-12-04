@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tool-calendar"
-version = "0.2.0"
-description = "Daily SMART task planner with React, FastAPI and Google Calendar"
+version = "0.3.0"
+description = "Local HTML/CSS/JS planner with FastAPI, SQLite and Google Calendar"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.112,<1",
@@ -26,3 +26,6 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["tool_calendar*"]
+
+[tool.setuptools.package-data]
+tool_calendar = ["static/*.html", "static/*.css", "static/*.js"]

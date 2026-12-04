@@ -26,6 +26,9 @@ from .security import security_headers
 
 from .ai import suggest_four_steps
 from .suggestions import approved_count, choose_outline, remember_approved
+from .ai_drafts import apply_draft, edit_draft, list_drafts
+from .context_builder import build_context
+from .data_pipeline import refresh_day
 from .core import (
     TIME_ZONE, Goal, busy_periods, event_marker,
     plan_day, proposal_for, todo_description, valid_todo_description,
@@ -37,7 +40,7 @@ from .google_calendar import (
 from .storage import load_goals, new_goal, save_goals
 
 
-app = FastAPI(title="Tool Calendar", version="0.2.0")
+app = FastAPI(title="Tool Calendar", version="0.3.0")
 app.add_middleware(
     SessionMiddleware,
     secret_key=os.environ.get("SESSION_SECRET") or secrets.token_urlsafe(32),
@@ -92,6 +95,14 @@ class RememberTodo(BaseModel):
     description: str = Field(min_length=1, max_length=16000)
 
 
+class DataRefresh(BaseModel):
+    day: date
+
+
+class DraftEdit(BaseModel):
+    description: str = Field(min_length=1, max_length=16000)
+
+
 class EnrichApply(BaseModel):
     calendar_id: str = Field(min_length=1)
     event_id: str = Field(min_length=1)
@@ -141,7 +152,7 @@ def health() -> dict[str, Any]:
         "ok": True,
         "timezone": TIME_ZONE.key,
         "ai_available": bool(os.environ.get("OPENAI_API_KEY")),
-        "version": "0.2.0",
+        "version": "0.3.0",
     }
 
 
@@ -487,6 +498,53 @@ def remember_todo(payload: RememberTodo) -> dict[str, bool]:
         raise api_error(exc) from exc
 
 
-frontend_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
-if frontend_dist.is_dir():
-    app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
+
+@app.get("/api/data/context")
+def data_context(day: date) -> dict[str, Any]:
+    try:
+        return build_context(day)
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.post("/api/data/refresh")
+def data_refresh(payload: DataRefresh) -> dict[str, Any]:
+    """User-initiated Google READ only; never mutates Calendar or Sheet."""
+    try:
+        return refresh_day(payload.day)
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.get("/api/ai/drafts")
+def ai_drafts(day: date) -> dict[str, Any]:
+    try:
+        return {"items": list_drafts(day)}
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.patch("/api/ai/drafts/{draft_id}")
+def update_ai_draft(draft_id: str, payload: DraftEdit) -> dict[str, bool]:
+    if not re.fullmatch(r"[0-9a-f]{32}", draft_id):
+        raise HTTPException(status_code=400, detail="Mã đề xuất không hợp lệ.")
+    try:
+        return {"saved": edit_draft(draft_id, payload.description)}
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.post("/api/ai/drafts/{draft_id}/apply")
+def approve_ai_draft(draft_id: str) -> dict[str, Any]:
+    """ONLY an explicit local UI confirmation should call this write endpoint."""
+    if not re.fullmatch(r"[0-9a-f]{32}", draft_id):
+        raise HTTPException(status_code=400, detail="Mã đề xuất không hợp lệ.")
+    try:
+        return apply_draft(draft_id)
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+static_dir = Path(__file__).resolve().parent / "static"
+if static_dir.is_dir():
+    app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="frontend")

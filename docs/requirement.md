@@ -19,7 +19,7 @@ Users store major tasks across Google Calendar but lack a consistent daily metho
 | R-07 | Calendar selection | Read selected calendars for conflicts and select writable target calendar |
 | R-08 | Duplicate protection | Do not insert a duplicate goal marker into a Calendar already containing the goal |
 | R-09 | Optional AI | AI generates four specialized steps only when explicitly enabled and an API key exists |
-| R-10 | Local-first UI | React web interface with Python service, no Streamlit dependency |
+| R-10 | Local-first UI | Plain HTML/CSS/JS interface served by Python FastAPI; no frontend build or framework |
 | R-11 | Daily month journal | At 00:10 next day, log prior day's timed Calendar events to existing December tab; E never written |
 | R-12 | Recovery and deduplication | Replay missed days safely, skip existing event/day sync keys without disturbing old rows |
 | R-13 | Calendar manual paste | Preview/edit and copy SMART descriptions without a Google Calendar write; optional confirmed direct write |
@@ -56,3 +56,21 @@ Code moved under `src/`, documented architecture and ADRs, stable import/build p
   action; never scrape events or learn from previews.
 - R-18: Store at most 100 approved examples locally in gitignored private JSON;
   preserve a simple way to reset examples and never send them to GitHub.
+
+
+## V3 user acceptance requirements (2026-12-04)
+
+| ID | Criterion |
+| --- | --- |
+| R-19 | Four lanes: you supply goal, read-only automated ingest, ChatGPT Web proposes, you approve |
+| R-20 | No React/Vite or Node runtime; HTML/CSS/JS ES modules only |
+| R-21 | Calendar/Sheet data, goals and approved Todo templates live in a user-owned SQLite database |
+| R-22 | SQLite migration preserves old JSON backups and never stores Google OAuth tokens |
+| R-23 | Calendar read cache scopes by day, masks non-task calendar titles and respects timezone |
+| R-24 | Sheet processor treats missing E as unknown and warns on date locale mismatches |
+| R-25 | Context Builder selects only a bounded daily subset and estimates payload size |
+| R-26 | ChatGPT Web uses the connected Remote Desktop tool and needs no second GPT login or OpenAI API key |
+| R-27 | AI drafts: maximum three tasks, exactly four Todo lines each, stored locally pending human review |
+| R-28 | User edits and explicitly approves each draft; no Google writes from ingest, preview or staging |
+| R-29 | Regression tests cover migration, data cleaning, approval gate, stale edits and CSRF |
+| R-30 | A live 10-minute routine and end-to-end ChatGPT Web integration require real-device verification |

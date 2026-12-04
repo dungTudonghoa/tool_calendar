@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101d2e">
+  <title>Tool Calendar · Human-in-the-loop</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-icon">◈</span><span><strong>tool<span class="accent">calendar</span></strong><small>LOCAL WORKSPACE / V3</small></span></div>
+      <p class="nav-caption">KHÔNG GIAN CÔNG VIỆC</p>
+      <nav aria-label="Chức năng">
+        <button type="button" class="nav-link active" data-tab="existing"><span>▦</span> Sự kiện đã có</button>
+        <button type="button" class="nav-link" data-tab="planning"><span>✦</span> Lập kế hoạch mới</button>
+        <button type="button" class="nav-link" data-tab="chatgpt"><span>◉</span> ChatGPT đề xuất <span class="count" id="draft-count">0</span></button>
+        <button type="button" class="nav-link" data-tab="data"><span>▥</span> Dữ liệu &amp; Context</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="connection"><i id="connection-dot"></i><span id="connection-status">Đang kết nối Google…</span></div>
+        <a href="https://calendar.google.com/calendar/u/0/r/day" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a>
+        <a id="sheet-link" href="https://sheets.google.com/" target="_blank" rel="noopener noreferrer">Google Sheets ↗</a>
+        <small>Chạy cục bộ · Không cần React hay API AI</small>
+      </div>
+    </aside>
+    <div class="page">
+      <header class="topbar">
+        <div><p class="eyebrow">WORKSPACE / DAILY PLANNER</p><h1>Hôm nay, tập trung vào điều quan trọng.</h1></div>
+        <div class="top-controls">
+          <label for="day-input">Ngày <input id="day-input" type="date"></label>
+          <label for="calendar-select">Lịch <select id="calendar-select" aria-label="Lịch Google"></select></label>
+          <button id="reload" class="button subtle" type="button">↻ Làm mới</button>
+        </div>
+      </header>
+      <main>
+        <section class="swimlane" aria-label="Quy trình bốn vai trò">
+          <div class="lane"><span class="lane-number">01</span><div><strong>👤 Bạn</strong><small>Chọn mục tiêu</small></div></div>
+          <div class="lane"><span class="lane-number">02</span><div><strong>⚙️ Tự động</strong><small>Calendar/Sheet → SQLite</small></div></div>
+          <div class="lane"><span class="lane-number">03</span><div><strong>◉ ChatGPT</strong><small>Đề xuất 4 Todo</small></div></div>
+          <div class="lane"><span class="lane-number">04</span><div><strong>✓ Bạn duyệt</strong><small>Mới ghi Calendar</small></div></div>
+        </section>
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+        <section data-panel="existing" class="workspace-panel">
+          <div class="section-heading"><div><p class="eyebrow">01 / LỊCH CÓ SẴN</p><h2>Chọn việc và chia thành 4 Todo</h2><p>Không thay đổi lịch nếu bạn chưa bấm xác nhận.</p></div></div>
+          <div class="two-col">
+            <article class="card">
+              <div class="card-head"><h3>Công việc trong ngày</h3><button id="reload-events" class="button small subtle" type="button">↻ Tải lại</button></div>
+              <div id="event-list" class="event-list"><p class="muted">Đang tải sự kiện…</p></div>
+            </article>
+            <article class="card">
+              <h3>Đề xuất cho công việc đang chọn</h3>
+              <div id="event-selected" class="selected-title">Chọn một sự kiện ở cột bên trái</div>
+              <label class="field">Kq mong muốn<textarea id="event-outcome" rows="2" placeholder="Đầu ra có thể kiểm chứng"></textarea></label>
+              <button id="event-preview" type="button" class="button primary block">✦ Đề xuất 4 Todo</button>
+              <div id="event-review" hidden>
+                <p class="muted" id="event-suggestion-source"></p>
+                <label class="field">Kq và 4 Todo (có thể sửa)<textarea id="event-draft" rows="8"></textarea></label>
+                <div class="actions">
+                  <button id="event-copy" class="button subtle" type="button">Sao chép</button>
+                  <button id="event-remember" class="button subtle" type="button">Ghi nhớ mẫu</button>
+                  <button id="event-apply" class="button primary" type="button">Duyệt &amp; ghi Calendar</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section data-panel="planning" class="workspace-panel" hidden>
+          <div class="section-heading"><p class="eyebrow">02 / LÊN VIỆC MỚI</p><h2>Chọn khung giờ trống</h2><p>Gợi ý miễn phí theo loại công việc và mẫu bạn từng duyệt.</p></div>
+          <div class="two-col">
+            <article class="card">
+              <h3>Thêm mục tiêu</h3>
+              <form id="goal-form">
+                <label class="field">Tên công việc<input id="goal-title" required maxlength="180" placeholder="Ví dụ: Xây bản demo đồng bộ"></label>
+                <label class="field">Kq cần đạt<input id="goal-outcome" required maxlength="450" placeholder="Ví dụ: Demo chạy được"></label>
+                <div class="row-fields"><label class="field">Thời lượng (phút)<input id="goal-minutes" type="number" min="20" max="480" value="90"></label>
+                <label class="field">Ưu tiên (1–5)<input id="goal-priority" type="number" min="1" max="5" value="4"></label></div>
+                <button type="submit" class="button primary block">+ Thêm vào danh sách</button>
+              </form>
+              <div id="goal-list" class="goal-list"></div>
+            </article>
+            <article class="card">
+              <h3>Đề xuất lịch rảnh</h3>
+              <div class="row-fields"><label class="field">Từ giờ<input id="start-hour" type="number" min="0" max="23" value="8"></label>
+                <label class="field">Đến giờ<input id="end-hour" type="number" min="1" max="24" value="18"></label>
+                <label class="field">Số việc tối đa<input id="max-goals" type="number" min="1" max="6" value="3"></label></div>
+              <button id="plan-btn" class="button primary block" type="button">✦ Đề xuất lịch hôm nay</button>
+              <div id="plan-results" class="plan-results"></div>
+            </article>
+          </div>
+        </section>
+
+        <section data-panel="chatgpt" class="workspace-panel" hidden>
+          <div class="section-heading"><p class="eyebrow">03 / AI ĐIỀU PHỐI</p><h2>ChatGPT đề xuất — bạn quyết định</h2><p>ChatGPT Web dùng Remote Desktop Commander để đọc context và chuyển đề xuất về đây. Không cần đăng nhập ChatGPT trong website.</p></div>
+          <div class="card info-card"><strong>Luồng đề xuất</strong><p>Trong ChatGPT, yêu cầu: “Đọc context Tool Calendar hôm nay qua Remote Desktop Commander, ưu tiên tối đa 3 việc, mỗi việc 4 Todo, và gửi bản nháp vào Tool Calendar.”</p>
+            <div class="actions"><button id="refresh-drafts" class="button subtle" type="button">↻ Tải các đề xuất</button><a class="button subtle" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Mở ChatGPT Web ↗</a></div>
+          </div>
+          <div id="drafts-list" class="draft-list"><p class="muted">Chưa có đề xuất từ ChatGPT.</p></div>
+        </section>
+
+        <section data-panel="data" class="workspace-panel" hidden>
+          <div class="section-heading"><p class="eyebrow">04 / DỮ LIỆU CÓ KIỂM SOÁT</p><h2>Calendar &amp; Sheets → SQLite → Context</h2><p>Chỉ đọc Google. Không tự sửa cột E, sự kiện hay nội dung Sheet.</p></div>
+          <div class="two-col">
+            <article class="card">
+              <h3>Đồng bộ đọc dữ liệu</h3>
+              <p class="muted">Nhập dữ liệu sự kiện trong ngày và nhật ký của tab tháng đang cấu hình vào SQLite cục bộ.</p>
+              <button id="refresh-data" class="button primary block" type="button">↻ Đọc lại Calendar &amp; Sheets</button>
+              <div id="data-status" class="data-status">Chưa yêu cầu đồng bộ trong phiên này.</div>
+              <p class="footnote">Bản gốc vẫn nằm ở Google. SQLite chỉ là bản sao phục vụ phân tích. Token không được lưu vào database.</p>
+            </article>
+            <article class="card">
+              <div class="card-head"><h3>Context cho ChatGPT</h3><button id="context-copy" class="button small subtle" type="button">Sao chép</button></div>
+              <p class="muted">Đã giới hạn lượng thông tin; không chứa email, token hoặc ghi chú Sheet đầy đủ.</p>
+              <pre id="context-preview" class="json-preview">Chưa có context. Bấm “Đọc lại” để cập nhật.</pre>
+            </article>
+          </div>
+        </section>
+      </main>
+      <footer>Tool Calendar · Local-first · Human-in-the-loop · Google vẫn là nguồn dữ liệu gốc</footer>
+    </div>
+  </div>
+</body>
+</html>

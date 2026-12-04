@@ -136,9 +136,23 @@ def _read(path: Path) -> list[dict]:
     return data["items"]
 
 
+def _approved_examples() -> list[dict]:
+    # Only explicit JSON overrides (for tests/migration tools) use legacy files.
+    if "TOOL_CALENDAR_TODO_EXAMPLES" in os.environ:
+        return _read(example_path())
+    from .database import connect, import_legacy_once
+    with connect() as conn:
+        import_legacy_once(conn)
+        rows = conn.execute("SELECT title,outcome,category,steps_json FROM "
+                            "approved_examples ORDER BY id").fetchall()
+        return [{"title": r["title"], "outcome": r["outcome"],
+                 "category": r["category"], "steps": json.loads(r["steps_json"])}
+                for r in rows]
+
+
 def approved_count() -> int:
     with _LOCK:
-        return len(_read(example_path()))
+        return len(_approved_examples())
 
 
 def _similarity(title: str, outcome: str, candidate: dict) -> float:
@@ -191,7 +205,7 @@ def choose_outline(goal: Goal) -> tuple[list[tuple[str, str]], str]:
     """Use an approved near-match, otherwise use deterministic domain rules."""
     category = category_of(goal.title, goal.outcome)
     with _LOCK:
-        candidates = _read(example_path())
+        candidates = _approved_examples()
     best, score = None, 0.0
     for item in reversed(candidates):
         if item.get("category") != category:
@@ -218,12 +232,32 @@ def remember_approved(title: str, description: str) -> bool:
         raise ValueError("Kết quả hoặc TODO không hợp lệ.")
     item = {"title": title.strip(), "outcome": outcome,
             "category": category_of(title, outcome), "steps": steps}
-    path = example_path()
     with _LOCK:
-        examples = [old for old in _read(path)
-                    if (normalize(str(old.get("title", ""))), normalize(str(old.get("outcome", ""))))
-                    != (normalize(item["title"]), normalize(outcome))]
-        examples.append(item)
-        write_private_text(path, json.dumps({"version": 1, "items": examples[-100:]},
-                                           ensure_ascii=False, indent=2) + "\n")
+        if "TOOL_CALENDAR_TODO_EXAMPLES" in os.environ:
+            path = example_path()
+            examples = [old for old in _read(path)
+                        if (normalize(str(old.get("title", ""))),
+                            normalize(str(old.get("outcome", ""))))
+                        != (normalize(item["title"]), normalize(outcome))]
+            examples.append(item)
+            write_private_text(path, json.dumps({"version": 1, "items": examples[-100:]},
+                                               ensure_ascii=False, indent=2) + "\n")
+        else:
+            from hashlib import sha256
+            from .database import connect, import_legacy_once, now_iso
+            fingerprint = sha256(
+                (normalize(item["title"]) + "|" + normalize(outcome)).encode()
+            ).hexdigest()
+            with connect() as conn:
+                import_legacy_once(conn)
+                conn.execute("""INSERT INTO approved_examples
+                    (fingerprint,title,outcome,category,steps_json,approved_at)
+                    VALUES(?,?,?,?,?,?)
+                    ON CONFLICT(fingerprint) DO UPDATE SET
+                    steps_json=excluded.steps_json, approved_at=excluded.approved_at""",
+                    (fingerprint, item["title"], outcome, item["category"],
+                     json.dumps(steps, ensure_ascii=False), now_iso()))
+                conn.execute("""DELETE FROM approved_examples
+                    WHERE id NOT IN (SELECT id FROM approved_examples
+                    ORDER BY approved_at DESC, id DESC LIMIT 100)""")
     return True
