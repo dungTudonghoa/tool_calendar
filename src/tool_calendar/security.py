@@ -32,7 +32,8 @@ def block_mutation(request: Request) -> JSONResponse | None:
         return JSONResponse({"detail": "Nguồn yêu cầu không được phép."}, status_code=403)
     if request.headers.get("x-tool-calendar-request") != "1":
         return JSONResponse({"detail": "Thiếu header xác nhận từ giao diện."}, status_code=403)
-    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+    if (request.method != "DELETE" or request.headers.get("content-type")) and (
+            request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json"):
         return JSONResponse({"detail": "Yêu cầu phải là JSON."}, status_code=415)
     return None
 
