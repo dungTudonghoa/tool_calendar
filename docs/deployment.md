@@ -59,7 +59,7 @@ The human running the real machine supplies command output and stack traces for 
 cd src/frontend
 npm run build
 cd ../..
-uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000
+uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 When `src/frontend/dist` exists, FastAPI can serve the built static frontend at **http://127.0.0.1:8000**. If OAuth returns to the dev frontend, set `FRONTEND_ORIGIN=http://127.0.0.1:8000` on the backend before launching.

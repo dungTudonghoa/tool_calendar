@@ -66,7 +66,7 @@ git checkout feat/daily-smart-planner
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000
+uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 In a **second terminal**:
