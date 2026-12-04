@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from tool_calendar.core import (
     BEGIN, END, Goal, TIME_ZONE, busy_periods, merge_description,
-    plan_day, proposal_for, smart_steps, todo_description,
+    plan_day, proposal_for, smart_steps, todo_description, valid_todo_description,
 )
 
 
@@ -31,13 +31,20 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             smart_steps(self.goal, self.start, [("a", "b")])
 
-    def test_description_four_checkboxes_and_smart(self):
+    def test_description_short_kq_and_four_bullets(self):
         description = todo_description(proposal_for(self.goal, self.start))
-        self.assertEqual(description.count("[ ]"), 4)
-        self.assertIn("SMART", description)
-        self.assertIn("tool_calendar_goal_id=a1", description)
-        self.assertTrue(description.startswith(BEGIN))
-        self.assertTrue(description.endswith(END))
+        self.assertTrue(description.startswith("Kq: 01 báo cáo 5 trang\\nTodo:\\n- "))
+        self.assertEqual(len(description.splitlines()), 6)
+        self.assertEqual(description.count("\\n- "), 4)
+        self.assertNotIn("TOOL_CALENDAR", description)
+        self.assertNotIn("tool_calendar_goal_id=", description)
+        self.assertNotIn("Hạn chót", description)
+        self.assertTrue(valid_todo_description(description))
+
+    def test_invalid_short_format_rejected(self):
+        self.assertFalse(valid_todo_description("Kq: result\\nTodo:\\n- one"))
+        self.assertFalse(valid_todo_description("Kq: result\\nTodo:\\n- a\\n- b\\n- c\\n- "))
+        self.assertTrue(valid_todo_description("Kq: Result\\nTodo:\\n- a\\n- b\\n- c\\n- d"))
 
     def test_merge_preserves_other_notes(self):
         old = "Họp nhóm\n\n" + BEGIN + "\nold\n" + END + "\n\nTài liệu liên quan"
@@ -45,8 +52,23 @@ class CoreTests(unittest.TestCase):
         merged = merge_description(old, new)
         self.assertIn("Họp nhóm", merged)
         self.assertIn("Tài liệu liên quan", merged)
-        self.assertEqual(merged.count(BEGIN), 1)
+        self.assertNotIn(BEGIN, merged)
+        self.assertNotIn(END, merged)
+        self.assertEqual(merged.count("\\n- "), 4)
         self.assertNotIn("old", merged)
+
+    def test_short_todos_replaced_not_duplicated(self):
+        short = todo_description(proposal_for(self.goal, self.start))
+        previous = "Ghi chú riêng\\n\\n" + short
+        changed = short.replace("- Chốt nội dung và đầu ra cần làm", "- Dựng slide và ví dụ")
+        merged = merge_description(previous, changed)
+        self.assertEqual(merged, "Ghi chú riêng\\n\\n" + changed)
+        self.assertEqual(merge_description(merged, changed), merged)
+
+    def test_unrelated_notes_not_deleted_when_adding_todos(self):
+        short = todo_description(proposal_for(self.goal, self.start))
+        self.assertEqual(merge_description("Ghi chú cá nhân", short),
+                         "Ghi chú cá nhân\\n\\n" + short)
 
     def test_priority_and_busy_slot(self):
         busy = [{

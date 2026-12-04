@@ -9,7 +9,7 @@ Modern, calm, readable productivity dashboard inspired by polished React/TypeScr
 1. **Single-screen assistant:** an existing Calendar event or new-goal workflow, without a four-page dashboard.
 2. **Daily overview:** date switcher, summary metrics and proposed focus duration.
 3. **Planning controls:** work window, goal count, template/opt-in AI and busy calendars.
-4. **Proposal review:** one card per major task, four ordered measurable steps and editable description.
+4. **Proposal review:** one card per major task, four short editable bullet actions in description.
 5. **Calendar commit:** explicit per-event confirmation and a link to the created event.
 6. **Existing-event editor:** select a timed event, preview/edit four TODOs, copy to the clipboard for manual paste or explicitly patch the description.
 
@@ -42,3 +42,10 @@ A predictable, deterministic template remains useful offline and without per-tok
 ## December Google Sheets journal policy
 
 Google Calendar event duration is not the same as completed effort. The importer logs scheduled event name/date/minutes at the start of the following day; it **does not estimate Hiệu suất**. User-entered E drives F/G calculations only afterward. Preserve existing rows and notes. The importer is intentionally separate from the visual dashboard so it can run through a human-installed local systemd timer.
+
+## Minimal Calendar description
+
+Use `Kq: <kết quả>` followed by `Todo:` and four short `- ` lines.
+The internal planner may still track durations/deliverables, but do not
+dump those into Calendar descriptions. Users may freely refine the four
+actions before copying or confirming a direct write.

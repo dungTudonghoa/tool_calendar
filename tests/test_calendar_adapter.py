@@ -52,7 +52,8 @@ class AdapterTests(unittest.TestCase):
         service = FakeService()
         result = create_proposal(service, "tasks", self.p)
         self.assertEqual(result["id"], "new-event")
-        self.assertEqual(result["description"].count("[ ]"), 4)
+        self.assertTrue(result["description"].startswith("Kq:"))
+        self.assertEqual(result["description"].count("\\n- "), 4)
         self.assertEqual(result["extendedProperties"]["private"]["tool_calendar_goal_id"], "x")
 
     @patch("tool_calendar.google_calendar.list_events")
@@ -68,7 +69,9 @@ class AdapterTests(unittest.TestCase):
             todo_description(self.p), expected_description="Ghi chú cá nhân",
         )
         self.assertIn("Ghi chú cá nhân", result["description"])
-        self.assertIn("4 BƯỚC SMART", result["description"])
+        self.assertIn("Kq: Bộ 10 slide", result["description"])
+        self.assertIn("Todo:", result["description"])
+        self.assertEqual(result["description"].count("\\n- "), 4)
         self.assertEqual(service.adapter.last_body.keys(), {"description"})
 
     def test_concurrent_edit_rejected(self):

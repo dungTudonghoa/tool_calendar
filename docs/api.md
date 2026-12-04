@@ -77,7 +77,7 @@ Response 200:
       },
       "start": "2026-12-07T08:00:00+07:00",
       "end": "2026-12-07T10:00:00+07:00",
-      "description": "[TOOL_CALENDAR:SMART:BEGIN]\\n...\\n[TOOL_CALENDAR:SMART:END]",
+      "description": "Kq: Kết quả\\nTodo:\\n- Việc 1\\n- Việc 2\\n- Việc 3\\n- Việc 4",
       "steps": [
         {"title":"Xác định...", "deliverable":"01 checklist", "minutes":20, "due":"2026-12-07T08:20:00+07:00"}
       ]
@@ -98,7 +98,7 @@ The `steps` shown above are abbreviated for brevity; runtime always returns **ex
   "calendar_id": "primary",
   "goal_id": "demo",
   "start": "2026-12-07T08:00:00+07:00",
-  "description": "[TOOL_CALENDAR:SMART:BEGIN]\\n...\\n[ ] 1/4. ...\\n[ ] 2/4. ...\\n[ ] 3/4. ...\\n[ ] 4/4. ...\\ntool_calendar_goal_id=demo\\n[TOOL_CALENDAR:SMART:END]",
+  "description": "Kq: 01 bộ slide\\nTodo:\\n- Chốt nội dung\\n- Chuẩn bị tư liệu\\n- Làm slide\\n- Kiểm tra",
   "busy_calendar_ids": ["primary"]
 }
 ```
@@ -125,7 +125,7 @@ Response 200: `block`, `expected_description`, `summary`, `start`, `end`.
   "calendar_id": "primary",
   "event_id": "google-event-id",
   "expected_description": "Ghi chú trước khi cập nhật",
-  "block": "[TOOL_CALENDAR:SMART:BEGIN]\\n...4 checkboxes...\\n[TOOL_CALENDAR:SMART:END]"
+  "block": "Kq: 01 báo cáo\\nTodo:\\n- Chốt dàn ý\\n- Gom tư liệu\\n- Viết báo cáo\\n- Review"
 }
 ```
 
@@ -141,3 +141,11 @@ Response 200: `{"updated":true,"url":"..."}`. Server rejects stale description.
 ## Non-HTTP integration: scheduled Google Sheets journal
 
 There is **no REST endpoint** for daily sync. The installed local command is `python -m tool_calendar.sheets_sync [--date YYYY-MM-DD] [--calendar-id ID] [--apply]`. Without `--apply`, it reports the planned append without modifying the workbook. It reads timed events with Calendar API v3 and makes one Google Sheets v4 `batchUpdate` per day containing A–D, F–H writes and C date formatting. The existing `Hiệu suất` E column is never sent in a write range. The source calendar defaults to an unambiguous calendar named `Tasks`. The private target sheet ID is read from local `TOOL_CALENDAR_SPREADSHEET_ID` and the known gid from `TOOL_CALENDAR_SHEET_GID` (default `1646448437`).
+
+## Short Calendar description contract
+
+Confirmed Calendar writes require exactly one `Kq:` line, one `Todo:`
+line and four `- ` bullet lines. The API rejects malformed edits with
+HTTP 400. No visible implementation markers or per-step time allocations
+are stored in the description. Legacy managed descriptions are migrated
+when the human next explicitly updates that event.

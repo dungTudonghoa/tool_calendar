@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
-from .core import BEGIN, END, Proposal, merge_description, todo_description, TIME_ZONE
+from .core import Proposal, merge_description, todo_description, valid_todo_description, TIME_ZONE
 from .private_files import write_private_text
 
 SCOPES = [
@@ -112,8 +112,8 @@ def enrich_existing_event(
     expected_description: str,
 ) -> dict[str, Any]:
     """Preserve event metadata and external notes; protect against stale edits."""
-    if BEGIN not in block or END not in block:
-        raise ValueError("Nội dung TODO SMART chưa đúng cấu trúc.")
+    if not valid_todo_description(block):
+        raise ValueError("Nội dung cần Kq: / Todo: và đúng 4 dòng '- '.")
     event = service.events().get(calendarId=calendar_id, eventId=event_id).execute()
     actual = event.get("description") or ""
     if actual != expected_description:

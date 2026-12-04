@@ -13,7 +13,7 @@ Users store major tasks across Google Calendar but lack a consistent daily metho
 | R-01 | Manage local major goals | Create, list, pause and delete goals with title, outcome, priority, duration and optional deadline |
 | R-02 | Recommend daily slots | Choose date, work window and maximum count; prioritize goals and avoid busy Calendar events |
 | R-03 | Decompose major task | Exactly 4 SMART steps with action, measurable deliverable, duration and deadline |
-| R-04 | Store TODO in description | One Calendar event per goal, with 4 plain-text `[ ]` items inside description |
+| R-04 | Store TODO in description | One Calendar event per goal, with `Kq:`, `Todo:` and exactly 4 short `- ` lines in description |
 | R-05 | User approval | Preview and edit before each Calendar write; never auto-write on page load |
 | R-06 | Enrich existing events | Preview and confirm adding 4 TODOs, while preserving unrelated notes and event metadata |
 | R-07 | Calendar selection | Read selected calendars for conflicts and select writable target calendar |

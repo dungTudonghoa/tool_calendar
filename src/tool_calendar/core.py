@@ -12,6 +12,9 @@ TIME_ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 BEGIN = "[TOOL_CALENDAR:SMART:BEGIN]"
 END = "[TOOL_CALENDAR:SMART:END]"
 MANAGED_BLOCK = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.S)
+# New descriptions have no visible markers; only replace an exact trailing
+# Kq/Todo section to avoid erasing unrelated notes.
+PLAIN_BLOCK = re.compile(r"(?m)^Kq:[^\\n]*\\nTodo:\\n(?:- [^\\n]+\\n){3}- [^\\n]+\\s*\\Z")
 
 
 @dataclass(frozen=True)
@@ -89,23 +92,13 @@ def smart_steps(
             raise ValueError("AI phải trả về đúng 4 bước có tên và kết quả.")
         outlines = [(a.strip(), b.strip()) for a, b in ai_outline]
     else:
+        # These are deliberately short editable prompts, not invented
+        # domain-specific tasks. Time budgets stay in the internal plan only.
         outlines = [
-            (
-                f"Xác định 3 tiêu chí hoàn thành cho: {goal.title}",
-                "01 checklist gồm 3 tiêu chí có thể kiểm tra được",
-            ),
-            (
-                f"Chuẩn bị ít nhất 2 nguồn lực cần thiết cho: {goal.title}",
-                "01 danh sách ít nhất 2 tài liệu, công cụ hoặc nguồn lực đã sẵn sàng",
-            ),
-            (
-                f"Thực hiện và tạo 1 bản đầu ra: {goal.outcome}",
-                f"01 phiên bản có thể kiểm tra của: {goal.outcome}",
-            ),
-            (
-                f"Đối chiếu đầu ra với 3 tiêu chí và ghi kết luận cho: {goal.title}",
-                "01 biên bản kiểm tra 3 tiêu chí, nêu ĐẠT hoặc điểm cần sửa",
-            ),
+            ("Chốt nội dung và đầu ra cần làm", "Nội dung đã thống nhất"),
+            ("Chuẩn bị dữ liệu, tài liệu và công cụ", "Đầu vào sẵn sàng"),
+            (f"Thực hiện: {goal.title}", goal.outcome),
+            ("Kiểm tra và hoàn thiện kết quả", "Đầu ra đã rà soát"),
         ]
     cursor = start
     steps: list[Step] = []
@@ -120,32 +113,38 @@ def proposal_for(goal: Goal, start: datetime, ai_outline: list[tuple[str, str]] 
     return Proposal(goal=goal, start=start, end=steps[-1].due, steps=steps)
 
 
+def _one_line(text: str) -> str:
+    """Keep descriptions scannable even when users enter multiline titles."""
+    return " ".join(text.split())
+
+
 def todo_description(proposal: Proposal) -> str:
-    """Plain-text checkboxes suitable for the Google Calendar description field."""
-    lines = [
-        BEGIN,
-        f"MỤC TIÊU LỚN: {proposal.goal.title}",
-        f"ĐẦU RA CẦN ĐẠT: {proposal.goal.outcome}",
-        f"NGÀY: {proposal.start.strftime('%d/%m/%Y')}",
-        "",
-        "TODO — 4 BƯỚC SMART (Specific / Measurable / Achievable / Relevant / Time-bound)",
-    ]
-    for i, step in enumerate(proposal.steps, 1):
-        lines.extend([
-            f"[ ] {i}/4. {step.title}",
-            f"    Đo lường / minh chứng: {step.deliverable}",
-            f"    Khả thi: {step.minutes} phút | Hạn chót: {step.due.strftime('%H:%M %d/%m/%Y')}",
-        ])
-    lines.extend(["", f"tool_calendar_goal_id={proposal.goal.id}", END])
-    return "\n".join(lines)
+    """Only a result and four short bullet lines go into Calendar."""
+    return "\n".join([
+        f"Kq: {_one_line(proposal.goal.outcome)}",
+        "Todo:",
+        *(f"- {_one_line(step.title)}" for step in proposal.steps),
+    ])
+
+
+def valid_todo_description(text: str) -> bool:
+    """A manually edited draft must still contain four non-empty bullets."""
+    lines = text.strip().splitlines()
+    return (
+        len(lines) == 6 and lines[0].startswith("Kq:")
+        and lines[1] == "Todo:"
+        and all(line.startswith("- ") and line[2:].strip() for line in lines[2:])
+    )
 
 
 def merge_description(previous: str | None, new_block: str) -> str:
-    """Replace only our managed TODO section; leave existing notes unchanged."""
-    text = previous or ""
+    """Replace legacy or trailing short TODOs; keep unrelated notes intact."""
+    text = (previous or "").rstrip()
     if MANAGED_BLOCK.search(text):
-        return MANAGED_BLOCK.sub(lambda _: new_block, text, count=1)
-    return (text.rstrip() + "\n\n" + new_block).strip() if text.strip() else new_block
+        return MANAGED_BLOCK.sub(lambda _: new_block, text, count=1).strip()
+    if PLAIN_BLOCK.search(text):
+        return PLAIN_BLOCK.sub(lambda _: new_block, text, count=1)
+    return (text + "\n\n" + new_block).strip() if text else new_block
 
 
 def event_marker(event: dict[str, Any]) -> str | None:

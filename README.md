@@ -1,6 +1,6 @@
 # Tool Calendar
 
-**Local-first daily work planner** using **React + TypeScript + Vite**, **FastAPI**, and **Google Calendar**. Each major goal is broken down into **exactly four SMART TODOs**, stored as **plain-text checkboxes inside a Google Calendar event description**. The user previews and confirms changes before they are written.
+**Local-first daily work planner** using **React + TypeScript + Vite**, **FastAPI**, and **Google Calendar**. Each major goal is broken down into **exactly four SMART TODOs**, stored as **a short result and four bullets inside a Google Calendar event description**. The user previews and confirms changes before they are written.
 
 ## Required reading order
 
@@ -111,3 +111,11 @@ The local web now protects write requests with a browser CSRF header and Origin/
 The daily Sheets import requires a **new Google OAuth consent** for the Sheets scope. The human must enable the timer locally; see the deployment guide.
 
 Never commit `credentials.json`, `token.json`, personal event contents, `.env`, or API keys. OAuth tokens are saved on the local machine. Human reviews and applies live changes; see AGENT.md.
+
+## Minimal description format
+
+Calendar event descriptions now contain only `Kq:` and `Todo:` with
+four editable `- ` bullet lines. Detailed timing and measurable deliverables
+stay in the internal planner; legacy long SMART sections are replaced
+when the user explicitly updates that event. The app never changes existing
+Google Calendar events automatically.

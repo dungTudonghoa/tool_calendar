@@ -26,8 +26,8 @@ from .security import security_headers
 
 from .ai import suggest_four_steps
 from .core import (
-    BEGIN, END, TIME_ZONE, Goal, busy_periods, event_marker,
-    plan_day, proposal_for, todo_description,
+    TIME_ZONE, Goal, busy_periods, event_marker,
+    plan_day, proposal_for, todo_description, valid_todo_description,
 )
 from .google_calendar import (
     CONFIG_DIR, SCOPES, create_proposal, enrich_existing_event,
@@ -351,13 +351,10 @@ def save_event(payload: EventCreate) -> dict[str, Any]:
     start = payload.start.astimezone(TIME_ZONE)
     if start < datetime.now(TIME_ZONE):
         raise HTTPException(status_code=409, detail="Khung giờ bắt đầu đã qua. Hãy tạo lại đề xuất.")
-    required_marker = f"tool_calendar_goal_id={goal.id}"
-    if (BEGIN not in payload.description or END not in payload.description
-        or required_marker not in payload.description
-        or payload.description.count("[ ]") != 4):
+    if not valid_todo_description(payload.description):
         raise HTTPException(
             status_code=400,
-            detail="Mô tả phải giữ 4 checkbox [ ] và phần đánh dấu công việc.",
+            detail="Mô tả cần dạng Kq: / Todo: và đúng 4 dòng bắt đầu bằng '- '.",
         )
     p = proposal_for(goal, start)
     try:
@@ -438,9 +435,11 @@ def enrich_preview(payload: EnrichPreview) -> dict[str, Any]:
 @app.post("/api/calendar/enrich")
 def apply_enrich(payload: EnrichApply) -> dict[str, Any]:
     service = connected_service()
-    if (BEGIN not in payload.block or END not in payload.block
-        or payload.block.count("[ ]") != 4):
-        raise HTTPException(status_code=400, detail="Cần giữ đúng 4 TODO SMART.")
+    if not valid_todo_description(payload.block):
+        raise HTTPException(
+            status_code=400,
+            detail="Nội dung cần Kq: / Todo: và đúng 4 dòng '- '.",
+        )
     try:
         event = enrich_existing_event(
             service, payload.calendar_id, payload.event_id,

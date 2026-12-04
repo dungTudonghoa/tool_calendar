@@ -123,3 +123,24 @@ def test_security_response_headers():
     assert result.headers["cache-control"] == "no-store"
     assert "frame-ancestors 'none'" in result.headers["content-security-policy"]
     assert result.headers["referrer-policy"] == "no-referrer"
+
+
+
+def test_calendar_write_rejects_old_legacy_description():
+    with patch("tool_calendar.api.get_service", return_value=object()):
+        result = client.post("/api/calendar/events", json={
+            "calendar_id": "tasks", "goal_id": "x",
+            "start": "2099-12-07T09:00:00+07:00",
+            "description": "[TOOL_CALENDAR:SMART:BEGIN]\\nold\\n[TOOL_CALENDAR:SMART:END]",
+        })
+        assert result.status_code in (400, 404)
+
+
+def test_enrich_rejects_short_format_missing_bullets():
+    with patch("tool_calendar.api.get_service", return_value=object()):
+        result = client.post("/api/calendar/enrich", json={
+            "calendar_id": "tasks", "event_id": "fake",
+            "expected_description": "",
+            "block": "Kq: demo\\nTodo:\\n- one",
+        })
+        assert result.status_code == 400

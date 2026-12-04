@@ -40,10 +40,10 @@ function EventReview({ draft, change, apply, saving, notify }: {
   }
   return <div className="event-review">
     <h3><CheckCircle2 size={17} /> Chỉnh sửa và sao chép</h3>
-    <label className="field-label">4 TODO trong description
-      <textarea rows={18} value={draft} onChange={(e) => change(e.target.value)} /></label>
+    <label className="field-label">Kết quả và 4 việc cần làm (Kq / Todo)
+      <textarea rows={8} value={draft} onChange={(e) => change(e.target.value)} /></label>
     <p>Chọn sao chép để tự dán vào Calendar; hoặc cho phép ghi trực tiếp.
-      Khi ghi trực tiếp, giờ và ghi chú ngoài khối SMART được giữ nguyên.</p>
+      Khi ghi trực tiếp, giờ và ghi chú cá nhân khác được giữ nguyên.</p>
     <div className="copy-actions">
       <button className="btn light" onClick={() => void copy()}>
         <Copy size={16} /> Sao chép nội dung</button>
@@ -104,7 +104,7 @@ export function EventsPage({ calendars, connected, calendarId, setCalendarId,
             <RefreshCw size={16} /> Tải lại sự kiện</button>
         </section>
         <section className="panel"><div className="panel-intro">
-          <span className="eyebrow">PHÂN RÃ CÔNG VIỆC</span><h2>Bốn TODO SMART</h2>
+          <span className="eyebrow">PHÂN RÃ CÔNG VIỆC</span><h2>Kq và 4 Todo</h2>
           <p>Chỉ cập nhật description sau khi xác nhận.</p></div>
           <ExistingEventEditor event={selectedEvent} day={day} enrichment={enrichment} notify={notify} />
         </section>

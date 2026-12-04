@@ -33,7 +33,7 @@ export function useEnrichEvent(calendarId: string, event: CalendarEvent | undefi
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    setOutcome(event ? '01 kết quả có thể kiểm chứng cho: ' + event.summary : '')
+    setOutcome(event?.summary || '')
     setPreview(null)
   }, [event?.id, event?.summary])
 
@@ -58,7 +58,7 @@ export function useEnrichEvent(calendarId: string, event: CalendarEvent | undefi
         expected_description: preview.expected_description, block: draft,
       })
       setPreview(null)
-      notify('Đã cập nhật 4 TODO SMART trên Google Calendar.')
+      notify('Đã cập nhật Kq và 4 Todo trên Google Calendar.')
       await refresh()
     } catch (error) { notify((error as Error).message, 'error') }
     finally { setBusy(false) }

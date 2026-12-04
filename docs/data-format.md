@@ -51,33 +51,32 @@ classDiagram
 
 Business invariants: exactly four steps, total duration equals the goal estimate, every deadline is within the proposed event and the last deadline equals end.
 
-## Calendar description (plain text)
+## Calendar description (minimal plain text)
+
+Only the result and four editable actions appear to the human, without
+implementation markers, checkboxes, or per-step durations:
 
 ```text
-[TOOL_CALENDAR:SMART:BEGIN]
-MỤC TIÊU LỚN: Chuẩn bị bài seminar
-ĐẦU RA CẦN ĐẠT: 01 bộ slide 15 trang và demo
-NGÀY: 07/12/2026
-
-TODO — 4 BƯỚC SMART (Specific / Measurable / Achievable / Relevant / Time-bound)
-[ ] 1/4. Xác định 3 tiêu chí hoàn thành
-    Đo lường / minh chứng: 01 checklist gồm 3 tiêu chí
-    Khả thi: 20 phút | Hạn chót: 08:20 07/12/2026
-[ ] 2/4. Chuẩn bị đầu vào
-    Đo lường / minh chứng: 02 tài liệu hoặc công cụ
-    Khả thi: 25 phút | Hạn chót: 08:45 07/12/2026
-[ ] 3/4. Tạo đầu ra
-    Đo lường / minh chứng: 01 bản demo hoặc file
-    Khả thi: 55 phút | Hạn chót: 09:40 07/12/2026
-[ ] 4/4. Kiểm tra và kết luận
-    Đo lường / minh chứng: 01 checklist đánh giá
-    Khả thi: 20 phút | Hạn chót: 10:00 07/12/2026
-
-tool_calendar_goal_id=abc123
-[TOOL_CALENDAR:SMART:END]
+Kq: 01 bộ slide hoàn chỉnh
+Todo:
+- Chốt dàn ý và nội dung
+- Chuẩn bị hình minh họa
+- Hoàn thiện slide và bản trình bày
+- Rà soát và chỉnh sửa
 ```
 
-The exact minute split above is illustrative; code calculates the allocation. Text between markers is managed. User notes outside markers are preserved when enriching an existing event.
+The parser expects one `Kq:` line, one `Todo:` line and exactly four
+nonempty `- ` lines. Internal SMART deadlines remain in the backend planner
+and event times, not in the Calendar description.
+
+Legacy `[TOOL_CALENDAR:SMART:BEGIN]` / `[TOOL_CALENDAR:SMART:END]`
+sections are replaced when explicitly re-enriching an event, preserving
+notes outside the former section. New short sections at the end of a description
+are replaced rather than duplicated on later updates. Existing notes without
+a managed section are kept when appending.
+
+The tool marks **new events** with `extendedProperties.private.tool_calendar_goal_id`
+for duplicate prevention; this is not visible in the Calendar description.
 
 ## Calendar API event body
 
@@ -86,7 +85,7 @@ The exact minute split above is illustrative; code calculates the allocation. Te
   "summary": "[SMART] Chuẩn bị bài seminar",
   "start": {"dateTime":"2026-12-07T08:00:00+07:00","timeZone":"Asia/Ho_Chi_Minh"},
   "end": {"dateTime":"2026-12-07T10:00:00+07:00","timeZone":"Asia/Ho_Chi_Minh"},
-  "description": "[TOOL_CALENDAR:SMART:BEGIN]\\n...\\n[TOOL_CALENDAR:SMART:END]",
+  "description": "Kq: 01 bộ slide hoàn chỉnh\\nTodo:\\n- Chốt dàn ý\\n- Chuẩn bị hình\\n- Hoàn thiện slide\\n- Kiểm tra",
   "extendedProperties": {
     "private": {
       "tool_calendar_goal_id": "abc123",
@@ -97,7 +96,8 @@ The exact minute split above is illustrative; code calculates the allocation. Te
 }
 ```
 
-A text `[ ]` is **not** a Google Tasks item. In an existing event, only `description` is patched.
+The four Todo lines are text bullets, not Google Tasks. Existing-event updates
+patch only the event description.
 
 ## Timing and busy periods
 

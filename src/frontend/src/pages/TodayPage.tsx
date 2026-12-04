@@ -117,7 +117,7 @@ export function TodayPage({ goals, calendars, connected, aiAvailable, input,
           saved={planner.saved[proposal.goal.id]}
           connected={connected && !!input.target_calendar_id}
           onCopy={() => void copyCalendarText(planner.drafts[proposal.goal.id] ?? proposal.description)
-            .then(() => notify('Đã sao chép 4 TODO. Hãy dán vào mô tả sự kiện Google Calendar.'))
+            .then(() => notify('Đã sao chép Kq và 4 Todo. Hãy dán vào mô tả sự kiện Google Calendar.'))
             .catch((error) => notify((error as Error).message, 'error'))}
           onSave={() => void planner.save(proposal)} />)}</div>}
   </>
