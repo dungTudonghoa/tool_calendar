@@ -37,3 +37,6 @@ data/ai_draft_input.json
 
 # Legacy React development files may remain locally, but V3 does not use them
 /src/frontend/
+
+# Locally backed-up Google Sheet cells (private source snapshots)
+data/sheet_*_backup_*.json

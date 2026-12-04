@@ -50,6 +50,34 @@ never writes column E. If the Fedora user session is not active and linger
 is disabled, systemd user timer may not run at the intended wall-clock time;
 Persistent catches up at next activation.
 
+## Daily Sheets journal: prior-day-only schedule
+
+The enabled `tool-calendar-sheets-sync.timer` runs at **00:10 Asia/Ho_Chi_Minh**.
+On 2026-12-04 it must import **2026-12-03**; on 2026-12-05 it must
+import **2026-12-04**, and so on. The first eligible day is **2026-12-03**
+(`INITIAL_DATE`); only dates that have ended can be imported. The timer is
+separate from the browser's read-only `/api/data/refresh` action.
+
+The timer's `Persistent=true` catches missed activations when the user service
+becomes active. The private `data/sheets_sync_state.json` records the last
+successful day. Each Sheet row uses a deterministic `sync_key` in column H so
+reruns do not duplicate records. A human-entered efficiency in column E remains
+untouched; Calendar schedule does not prove task completion.
+
+To inspect the data that would be written, without a Google write:
+
+```bash
+cd /home/dungna/Documents/2.Code/tool_calendar
+set -a; source .env; set +a
+.venv/bin/python -m tool_calendar.sheets_sync --date 2026-12-03
+```
+
+To recover a missed day after explicit approval, add `--apply` to that command.
+An explicit `--date` replay does **not** advance the automatic state marker;
+the next scheduled run rechecks existing `sync_key` values before appending.
+The MVP only supports the **Tháng 12 (2026)** tab and stops at December 31;
+future months require an explicit scope/configuration change.
+
 ## Diagnostics
 ```bash
 systemctl --user status tool-calendar-web.service --no-pager
