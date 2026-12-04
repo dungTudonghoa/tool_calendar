@@ -58,3 +58,23 @@ systemctl --user list-timers tool-calendar-sheets-sync.timer
 ```
 
 Security: single-user localhost application only; no public hosting.
+
+
+## V4 one-click use & feedback learning
+
+Once Fedora user session starts, `systemctl --user enable tool-calendar-web.service`
+keeps the app available at **http://127.0.0.1:8000/**. The browser is the
+entire frontend (HTML/CSS/JS). No terminal is needed in daily use. If the
+machine is powered off or the Fedora user systemd session is stopped, that
+localhost address is unavailable; user lingering is not enabled by default.
+
+Open `/#learning` to review a finished event. Feedback lives only in
+`data/tool_calendar.sqlite3`, protected by Unix file permissions. A submitted
+rating updates statistics but **never writes back to Google Calendar/Sheets**.
+Patterns are evidence-ranked and can be disabled or re-enabled; feedback and
+ChatGPT decision signals may be removed. The audit trail documents these
+actions. `python -m tool_calendar.bridge learning` prints bounded aggregate
+lessons for authorized ChatGPT Web Remote Desktop sessions.
+
+For data source interpretation, the December Google Sheet still has a known
+date-locale mismatch warning; do not infer performance from unknown values.

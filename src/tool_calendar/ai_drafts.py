@@ -15,6 +15,8 @@ from .google_calendar import (
     get_service, list_calendars,
 )
 from .suggestions import remember_approved
+from .learning import capture_approved_draft
+from .suggestions import category_of
 
 
 def _date_time(value: str) -> datetime:
@@ -75,6 +77,9 @@ def stage_proposals(day: date, items: list[dict]) -> list[str]:
             (id,day,kind,calendar_id,event_id,title,outcome,start_at,end_at,
             description,expected_description,status,created_at,updated_at)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", drafts)
+        conn.executemany("""INSERT INTO draft_initials
+            (draft_id,initial_description,created_at) VALUES(?,?,?)""",
+            [(row[0], row[9], now_iso()) for row in drafts])
     return [row[0] for row in drafts]
 
 
@@ -135,6 +140,21 @@ def edit_draft(draft_id: str, description: str) -> bool:
     return True
 
 
+def dismiss_draft(draft_id: str) -> dict:
+    """Human rejects a proposed draft; store feedback for future prioritisation."""
+    with connect() as conn:
+        row = conn.execute("SELECT title,outcome FROM ai_drafts WHERE id=? AND status='proposed'",
+                           (draft_id,)).fetchone()
+        if row is None:
+            raise ValueError("Đề xuất không tồn tại hoặc đã được xử lý.")
+        conn.execute("DELETE FROM ai_drafts WHERE id=? AND status='proposed'", (draft_id,))
+        conn.execute("""INSERT INTO draft_decisions
+            (draft_id,category,title,decision,decided_at) VALUES(?,?,?,?,?)""",
+            (draft_id, category_of(row["title"], row["outcome"]),
+             row["title"], "rejected", now_iso()))
+    return {"dismissed": True}
+
+
 def apply_draft(draft_id: str) -> dict:
     """Called ONLY by the human-confirmed UI endpoint, never by staging CLI."""
     with connect() as conn:
@@ -159,9 +179,16 @@ def apply_draft(draft_id: str) -> dict:
     with connect() as conn:
         conn.execute("UPDATE ai_drafts SET status='applied',updated_at=? WHERE id=?",
                      (now_iso(), draft_id))
+        conn.execute("""INSERT OR IGNORE INTO draft_decisions
+            (draft_id,category,title,decision,decided_at) VALUES(?,?,?,?,?)""",
+            (draft_id, category_of(record["title"], record["outcome"]),
+             record["title"], "approved", now_iso()))
     try:
         remember_approved(record["title"], record["description"])
-    except (OSError, ValueError, TypeError):
+        capture_approved_draft(record, event)
+    except Exception:
+        # The Google write already succeeded. Local learning must never make
+        # the UI claim it failed or encourage repeating the write.
         pass
     return {"applied": True, "event_url": event.get("htmlLink"),
             "kind": record["kind"], "draft_id": draft_id}
