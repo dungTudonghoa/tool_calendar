@@ -131,7 +131,7 @@ def test_calendar_write_rejects_old_legacy_description():
         result = client.post("/api/calendar/events", json={
             "calendar_id": "tasks", "goal_id": "x",
             "start": "2099-12-07T09:00:00+07:00",
-            "description": "[TOOL_CALENDAR:SMART:BEGIN]\\nold\\n[TOOL_CALENDAR:SMART:END]",
+            "description": "[TOOL_CALENDAR:SMART:BEGIN]\nold\n[TOOL_CALENDAR:SMART:END]",
         })
         assert result.status_code in (400, 404)
 
@@ -141,6 +141,6 @@ def test_enrich_rejects_short_format_missing_bullets():
         result = client.post("/api/calendar/enrich", json={
             "calendar_id": "tasks", "event_id": "fake",
             "expected_description": "",
-            "block": "Kq: demo\\nTodo:\\n- one",
+            "block": "Kq: demo\nTodo:\n- one",
         })
         assert result.status_code == 400
