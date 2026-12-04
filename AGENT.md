@@ -179,3 +179,12 @@
 168. Ask for new scope rather than silently appending features.
 169. When blocked, report the evidence and needed human action.
 170. Prefer correctness, privacy and reviewability over speed.
+## K. Daily Google Sheets journal
+171. The daily sync targets only the December 2026 sheet until scope changes.
+172. The next day's scheduled job logs the previous completed calendar day.
+173. Do not infer task completion from calendar attendance or scheduling.
+174. Leave the Hiệu suất column E untouched for human assessment.
+175. Preserve old values and formulas outside newly appended rows.
+176. Use stable sync keys so retries cannot duplicate past events.
+177. Never commit private spreadsheet IDs or the OAuth token to public source.
+178. Local systemd timers must not be described as active until installed.

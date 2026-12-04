@@ -11,6 +11,7 @@ from .core import BEGIN, END, Proposal, merge_description, todo_description, TIM
 SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+    "https://www.googleapis.com/auth/spreadsheets",
 ]
 CONFIG_DIR = Path.home() / ".config" / "tool_calendar"
 

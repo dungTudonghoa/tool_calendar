@@ -9,7 +9,7 @@ import argparse
 import hashlib
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
@@ -20,9 +20,9 @@ from googleapiclient.discovery import build
 from .core import TIME_ZONE
 from .google_calendar import CONFIG_DIR, SCOPES, get_service, list_calendars, list_events
 
-SPREADSHEET_ID = "1AnZpgo0H1YAFWDLRs0m_cAZtJbZeFcHa-Y9SsnLVBsY"
+SPREADSHEET_ID = os.getenv("TOOL_CALENDAR_SPREADSHEET_ID", "")
 TARGET_TAB = "Tháng 12 (2026)"
-TARGET_SHEET_ID = 1646448437
+TARGET_SHEET_ID = int(os.getenv("TOOL_CALENDAR_SHEET_GID", "1646448437"))
 INITIAL_DATE = date(2026, 12, 4)
 STATE_PATH = Path(os.environ.get("TOOL_CALENDAR_SYNC_STATE", "data/sheets_sync_state.json"))
 
@@ -92,6 +92,8 @@ def get_sheets_service() -> Any:
 
 
 def inspect_target(service: Any) -> tuple[int, int]:
+    if not SPREADSHEET_ID:
+        raise ValueError("Thiếu TOOL_CALENDAR_SPREADSHEET_ID trong cấu hình local.")
     result = service.spreadsheets().get(
         spreadsheetId=SPREADSHEET_ID, fields="sheets(properties(sheetId,title,gridProperties(rowCount)))"
     ).execute()
