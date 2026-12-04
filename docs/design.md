@@ -6,12 +6,12 @@ Modern, calm, readable productivity dashboard inspired by polished React/TypeScr
 
 ## User-visible regions
 
-1. **Persistent navigation:** Today, major goals, SMART for existing events, connection/settings.
+1. **Single-screen assistant:** an existing Calendar event or new-goal workflow, without a four-page dashboard.
 2. **Daily overview:** date switcher, summary metrics and proposed focus duration.
 3. **Planning controls:** work window, goal count, template/opt-in AI and busy calendars.
 4. **Proposal review:** one card per major task, four ordered measurable steps and editable description.
 5. **Calendar commit:** explicit per-event confirmation and a link to the created event.
-6. **Existing-event editor:** choose a timed event, preview four TODOs, edit and explicitly patch description.
+6. **Existing-event editor:** select a timed event, preview/edit four TODOs, copy to the clipboard for manual paste or explicitly patch the description.
 
 ## Interaction and feedback rules
 

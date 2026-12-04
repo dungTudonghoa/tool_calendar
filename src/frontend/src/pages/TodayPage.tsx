@@ -5,6 +5,7 @@ import { Empty } from '../components/Heading'
 import { ProposalCard } from '../components/ProposalCard'
 import { usePlanner } from '../hooks/usePlanner'
 import type { Notice } from '../hooks/useWorkspace'
+import { copyCalendarText } from '../clipboard'
 
 type Notify = (message: string, kind?: Notice['kind']) => void
 type Props = {
@@ -115,6 +116,9 @@ export function TodayPage({ goals, calendars, connected, aiAvailable, input,
           saving={planner.savingId === proposal.goal.id}
           saved={planner.saved[proposal.goal.id]}
           connected={connected && !!input.target_calendar_id}
+          onCopy={() => void copyCalendarText(planner.drafts[proposal.goal.id] ?? proposal.description)
+            .then(() => notify('Đã sao chép 4 TODO. Hãy dán vào mô tả sự kiện Google Calendar.'))
+            .catch((error) => notify((error as Error).message, 'error'))}
           onSave={() => void planner.save(proposal)} />)}</div>}
   </>
 }

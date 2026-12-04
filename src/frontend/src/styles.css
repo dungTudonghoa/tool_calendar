@@ -79,3 +79,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .simple-shell .shell-content footer{justify-content:center;flex-wrap:wrap;gap:15px}
 @media(max-width:850px){.simple-topbar{padding:12px 20px}.simple-content .dashboard-grid{grid-template-columns:1fr}.assistant-hero{padding:26px 22px}}
 @media(max-width:620px){.simple-topbar{position:relative;align-items:flex-start;flex-direction:column;gap:12px}.top-actions{gap:5px}.top-actions .external-link{font-size:11px}.simple-content{padding:20px 14px 45px}.mode-switch{display:grid;grid-template-columns:1fr}.mode-switch button{justify-content:space-between}.goal-queue-head{align-items:flex-start;flex-direction:column}}
+
+/* Copy/confirm are equally available in the single-screen Calendar assistant. */
+.copy-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:13px}
+.copy-actions .btn{flex:1;white-space:normal}
+@media(max-width:640px){.copy-actions{flex-direction:column}}

@@ -1,6 +1,7 @@
-import { CalendarDays, CheckCircle2, Clock3, ExternalLink, RefreshCw, Sparkles } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock3, Copy, ExternalLink, RefreshCw, Sparkles } from 'lucide-react'
 import { type CalendarEvent, type CalendarInfo, type EnrichPreview } from '../api'
 import { dayHeading, timeVN } from '../date'
+import { copyCalendarText } from '../clipboard'
 import { Empty } from '../components/Heading'
 import { useCalendarEvents, useEnrichEvent } from '../hooks/useCalendarEvents'
 import type { Notice } from '../hooks/useWorkspace'
@@ -27,22 +28,34 @@ function EventPicker({ events, selected, select, loading }: {
   </div>
 }
 
-function EventReview({ draft, change, apply, saving }: {
-  draft: string; change: (value: string) => void; apply: () => void; saving: boolean
+function EventReview({ draft, change, apply, saving, notify }: {
+  draft: string; change: (value: string) => void; apply: () => void
+  saving: boolean; notify: Notify
 }) {
+  const copy = async () => {
+    try {
+      await copyCalendarText(draft)
+      notify('Đã sao chép! Mở sự kiện Google Calendar và dán vào phần mô tả.')
+    } catch (error) { notify((error as Error).message, 'error') }
+  }
   return <div className="event-review">
-    <h3><CheckCircle2 size={17} /> Kiểm tra trước khi ghi</h3>
+    <h3><CheckCircle2 size={17} /> Chỉnh sửa và sao chép</h3>
     <label className="field-label">4 TODO trong description
       <textarea rows={18} value={draft} onChange={(e) => change(e.target.value)} /></label>
-    <p>Ghi chú ngoài khối SMART và thời gian của sự kiện được giữ nguyên.</p>
-    <button className="btn primary full" disabled={saving} onClick={apply}>
-      <CheckCircle2 size={16} /> {saving ? 'Đang cập nhật…' : 'Xác nhận cập nhật description'}</button>
+    <p>Chọn sao chép để tự dán vào Calendar; hoặc cho phép ghi trực tiếp.
+      Khi ghi trực tiếp, giờ và ghi chú ngoài khối SMART được giữ nguyên.</p>
+    <div className="copy-actions">
+      <button className="btn light" onClick={() => void copy()}>
+        <Copy size={16} /> Sao chép nội dung</button>
+      <button className="btn primary" disabled={saving} onClick={apply}>
+        <CheckCircle2 size={16} /> {saving ? 'Đang ghi…' : 'Ghi trực tiếp vào Calendar'}</button>
+    </div>
   </div>
 }
 
-function ExistingEventEditor({ event, day, enrichment }: {
+function ExistingEventEditor({ event, day, enrichment, notify }: {
   event: CalendarEvent | undefined; day: string
-  enrichment: ReturnType<typeof useEnrichEvent>
+  enrichment: ReturnType<typeof useEnrichEvent>; notify: Notify
 }) {
   if (!event) return <Empty title="Chọn sự kiện ở bên trái"
     description="Bạn sẽ xem trước checklist và có thể chỉnh sửa trước khi ghi." />
@@ -56,7 +69,7 @@ function ExistingEventEditor({ event, day, enrichment }: {
         onChange={(e) => enrichment.setOutcome(e.target.value)} /></label>
     <button className="btn primary full" disabled={enrichment.busy || !enrichment.outcome.trim()}
       onClick={() => void enrichment.prepare()}><Sparkles size={16} /> Xem trước 4 bước SMART</button>
-    {enrichment.preview && <EventReview draft={enrichment.draft}
+    {enrichment.preview && <EventReview draft={enrichment.draft} notify={notify}
       change={enrichment.setDraft} saving={enrichment.busy}
       apply={() => void enrichment.apply()} />}
   </>
@@ -93,7 +106,7 @@ export function EventsPage({ calendars, connected, calendarId, setCalendarId,
         <section className="panel"><div className="panel-intro">
           <span className="eyebrow">PHÂN RÃ CÔNG VIỆC</span><h2>Bốn TODO SMART</h2>
           <p>Chỉ cập nhật description sau khi xác nhận.</p></div>
-          <ExistingEventEditor event={selectedEvent} day={day} enrichment={enrichment} />
+          <ExistingEventEditor event={selectedEvent} day={day} enrichment={enrichment} notify={notify} />
         </section>
       </div>}
   </>

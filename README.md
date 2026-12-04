@@ -48,6 +48,12 @@ More context: [Requirements](docs/requirement.md) · [UI/behavior design](docs/d
 └── pyproject.toml
 ```
 
+## One-screen Calendar/Sheets workflow
+
+Keep three browser tabs open: tool_calendar (one-screen assistant), Google Calendar, and Google Sheets. Select an existing Calendar event or propose a new slot, inspect exactly four SMART TODOs, edit the description, and click **Sao chép nội dung / Sao chép TODO** to paste into Calendar. You can also choose a confirmed direct Calendar write. The deterministic SMART mode is free and is the only mode exposed in this lightweight assistant.
+
+The next-day local timer imports timed events from the Calendar **Tasks** into the existing Sheet. Only **E / Hiệu suất** needs human input; F/G are conditional formulas, and the importer never writes E. The timer must be activated on the user's actual machine; a configured destination or visible status alone is not proof that scheduling runs.
+
 ## Quick start (local machine)
 
 Requires **Python 3.11+** and **Node.js 20+**.

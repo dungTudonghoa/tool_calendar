@@ -20,7 +20,7 @@ function SyncStrip({ value, refresh }: { value: SheetsStatus | null; refresh: ()
         : value.last_synced_date ? 'Ngày đồng bộ gần nhất: ' + value.last_synced_date
         : 'Đã cấu hình Sheet; chưa ghi nhận lần đồng bộ thành công.'}</p>
       <small>Chế độ tự động: 00:10 ngày hôm sau, chỉ khi timer trên máy được bật.
-        Không tự điền cột Hiệu suất.</small>
+        Chỉ cần bạn nhập cột Hiệu suất (E); F/G dùng công thức. Đồng bộ không chứng minh công việc đã hoàn thành.</small>
     </div>
     <button className="icon-close" title="Kiểm tra lại" aria-label="Làm mới trạng thái Sheets"
       onClick={refresh}><RefreshCw size={18} /></button>
@@ -57,7 +57,7 @@ export default function App() {
       <span className="eyebrow">TRỢ LÝ SMART · MIỄN PHÍ, CHẠY CỤC BỘ</span>
       <h1>Gợi ý công việc. <span>Thực hiện trên Google.</span></h1>
       <p>Bạn tiếp tục quản lý lịch trên Google Calendar và theo dõi kết quả trong Google Sheets.
-        Công cụ này chỉ đề xuất 4 TODO SMART, kiểm tra trước khi ghi và hỗ trợ đồng bộ.</p>
+        Công cụ gợi ý 4 TODO SMART để bạn chỉnh sửa và sao chép vào Calendar, hoặc xác nhận ghi trực tiếp.</p>
     </section>
     <div className="mode-switch" role="group" aria-label="Chọn thao tác">
       <button className={mode === 'existing' ? 'selected' : ''} aria-pressed={mode === 'existing'}
@@ -71,9 +71,9 @@ export default function App() {
           calendarId={input.target_calendar_id || ''}
           setCalendarId={(id) => setInput((old) => ({ ...old, target_calendar_id: id }))}
           day={input.day} setDay={(day) => setInput((old) => ({ ...old, day }))}
-          useAI={input.use_ai} notify={workspace.notify} />
+          useAI={false} notify={workspace.notify} />
         : <><TodayPage goals={workspace.goals} calendars={workspace.calendars}
-          connected={workspace.connected} aiAvailable={workspace.aiAvailable}
+          connected={workspace.connected} aiAvailable={false}
           input={input} change={setInput} notify={workspace.notify}
           addGoal={() => setShowDialog(true)} />
           <GoalQueue goals={workspace.goals} add={() => setShowDialog(true)}

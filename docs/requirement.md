@@ -22,6 +22,8 @@ Users store major tasks across Google Calendar but lack a consistent daily metho
 | R-10 | Local-first UI | React web interface with Python service, no Streamlit dependency |
 | R-11 | Daily month journal | At 00:10 next day, log prior day's timed Calendar events to existing December tab; E never written |
 | R-12 | Recovery and deduplication | Replay missed days safely, skip existing event/day sync keys without disturbing old rows |
+| R-13 | Calendar manual paste | Preview/edit and copy SMART descriptions without a Google Calendar write; optional confirmed direct write |
+| R-14 | Manual efficiency only | Import A-D/H, keep E untouched; conditional formulas calculate F/G when E is filled |
 
 ## Non-functional requirements
 
