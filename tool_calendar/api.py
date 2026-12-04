@@ -1,0 +1,419 @@
+"""Local FastAPI backend for React dashboard.
+
+Start with:
+    uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000
+This is a single-user localhost application, not an Internet-facing service.
+"""
+from __future__ import annotations
+
+import os
+import secrets
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.middleware.sessions import SessionMiddleware
+
+from .ai import suggest_four_steps
+from .core import (
+    BEGIN, END, TIME_ZONE, Goal, busy_periods, event_marker,
+    plan_day, proposal_for, todo_description,
+)
+from .google_calendar import (
+    CONFIG_DIR, SCOPES, create_proposal, enrich_existing_event,
+    events_from_calendars, get_service, list_calendars, list_events,
+)
+from .storage import load_goals, new_goal, save_goals
+
+
+app = FastAPI(title="Tool Calendar", version="0.2.0")
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.environ.get("SESSION_SECRET") or secrets.token_urlsafe(32),
+    same_site="lax",
+    https_only=False,  # Loopback development uses http
+)
+
+
+class GoalCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=180)
+    outcome: str = Field(min_length=1, max_length=450)
+    estimated_minutes: int = Field(default=120, ge=20, le=480)
+    priority: int = Field(default=3, ge=1, le=5)
+    deadline: date | None = None
+
+
+class GoalToggle(BaseModel):
+    active: bool
+
+
+class PlanInput(BaseModel):
+    day: date
+    start_hour: int = Field(default=8, ge=0, le=23)
+    end_hour: int = Field(default=18, ge=1, le=24)
+    max_goals: int = Field(default=3, ge=1, le=20)
+    busy_calendar_ids: list[str] = Field(default_factory=list, max_length=30)
+    target_calendar_id: str | None = None
+    use_ai: bool = False
+
+
+class EventCreate(BaseModel):
+    calendar_id: str = Field(min_length=1)
+    goal_id: str = Field(min_length=1)
+    start: datetime
+    description: str = Field(min_length=1, max_length=16000)
+    busy_calendar_ids: list[str] = Field(default_factory=list, max_length=30)
+
+
+class EnrichPreview(BaseModel):
+    calendar_id: str = Field(min_length=1)
+    event_id: str = Field(min_length=1)
+    outcome: str = Field(min_length=1, max_length=450)
+    use_ai: bool = False
+
+
+class EnrichApply(BaseModel):
+    calendar_id: str = Field(min_length=1)
+    event_id: str = Field(min_length=1)
+    expected_description: str
+    block: str = Field(min_length=1, max_length=16000)
+
+
+def api_error(exc: Exception) -> HTTPException:
+    """Do not expose credentials, OAuth query strings or verbose service errors."""
+    if isinstance(exc, HTTPException):
+        return exc
+    if isinstance(exc, (ValueError, KeyError)):
+        return HTTPException(status_code=400, detail=str(exc))
+    return HTTPException(status_code=502, detail="Không kết nối được với dịch vụ. Kiểm tra cấu hình hoặc thử lại.")
+
+
+def connected_service() -> Any:
+    try:
+        return get_service(interactive=False)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=401, detail="Chưa kết nối Google Calendar. Hãy đăng nhập trước."
+        ) from exc
+
+
+def goal_dict(goal: Goal) -> dict[str, Any]:
+    return goal.to_dict()
+
+
+def proposal_dict(p: Any) -> dict[str, Any]:
+    return {
+        "goal": goal_dict(p.goal),
+        "start": p.start.isoformat(),
+        "end": p.end.isoformat(),
+        "description": todo_description(p),
+        "steps": [
+            {"title": s.title, "deliverable": s.deliverable,
+             "minutes": s.minutes, "due": s.due.isoformat()}
+            for s in p.steps
+        ],
+    }
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "timezone": TIME_ZONE.key,
+        "ai_available": bool(os.environ.get("OPENAI_API_KEY")),
+        "version": "0.2.0",
+    }
+
+
+@app.get("/api/auth/status")
+def auth_status() -> dict[str, Any]:
+    try:
+        get_service(interactive=False)
+        return {"connected": True}
+    except Exception:
+        return {"connected": False}
+
+
+@app.get("/api/auth/connect")
+def auth_connect(request: Request) -> RedirectResponse:
+    """Server-side installed-app OAuth for the loopback-only local service."""
+    from google_auth_oauthlib.flow import Flow
+
+    credentials_path = Path(
+        os.environ.get("GOOGLE_CREDENTIALS_PATH", "credentials.json")
+    ).expanduser()
+    if not credentials_path.is_file():
+        raise HTTPException(
+            status_code=400,
+            detail="Thiếu credentials.json OAuth Desktop. Xem hướng dẫn trong README.",
+        )
+    redirect_uri = os.getenv(
+        "GOOGLE_REDIRECT_URI", "http://127.0.0.1:8000/api/auth/callback"
+    )
+    flow = Flow.from_client_secrets_file(
+        str(credentials_path), scopes=SCOPES, redirect_uri=redirect_uri
+    )
+    url, state = flow.authorization_url(
+        access_type="offline", prompt="consent", include_granted_scopes="true"
+    )
+    request.session["google_oauth_state"] = state
+    return RedirectResponse(url)
+
+
+@app.get("/api/auth/callback")
+def auth_callback(request: Request) -> RedirectResponse:
+    """Verify state, exchange code, then keep refresh token on the local machine."""
+    from google_auth_oauthlib.flow import Flow
+
+    oauth_state = request.session.pop("google_oauth_state", None)
+    if not oauth_state or not secrets.compare_digest(
+        oauth_state, str(request.query_params.get("state") or "")
+    ):
+        raise HTTPException(status_code=400, detail="OAuth state không hợp lệ.")
+    credentials_path = Path(
+        os.environ.get("GOOGLE_CREDENTIALS_PATH", "credentials.json")
+    ).expanduser()
+    flow = Flow.from_client_secrets_file(
+        str(credentials_path), scopes=SCOPES, state=oauth_state,
+        redirect_uri=os.getenv(
+            "GOOGLE_REDIRECT_URI", "http://127.0.0.1:8000/api/auth/callback"
+        ),
+    )
+    try:
+        flow.fetch_token(authorization_response=str(request.url))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Google OAuth chưa được xác nhận.") from exc
+
+    token_file = Path(os.environ.get(
+        "GOOGLE_TOKEN_PATH", CONFIG_DIR / "token.json"
+    )).expanduser()
+    token_file.parent.mkdir(parents=True, exist_ok=True)
+    token_file.write_text(flow.credentials.to_json(), encoding="utf-8")
+    os.chmod(token_file, 0o600)
+    return RedirectResponse(os.environ.get(
+        "FRONTEND_ORIGIN", "http://localhost:5173"
+    ))
+
+
+@app.get("/api/calendars")
+def calendars() -> dict[str, Any]:
+    try:
+        service = connected_service()
+        items = list_calendars(service)
+        return {
+            "items": [
+                {"id": c["id"], "name": c.get("summary", c["id"]),
+                 "color": c.get("backgroundColor", "#7c7b9a"),
+                 "selected": bool(c.get("selected", False)),
+                 "writable": c.get("accessRole") in ("owner", "writer"),
+                 "primary": bool(c.get("primary", False))}
+                for c in items
+            ]
+        }
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.get("/api/goals")
+def goals() -> dict[str, Any]:
+    try:
+        return {"items": [goal_dict(goal) for goal in load_goals()]}
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.post("/api/goals", status_code=201)
+def add_goal(payload: GoalCreate) -> dict[str, Any]:
+    try:
+        current = load_goals()
+        goal = new_goal(
+            payload.title, payload.outcome, payload.estimated_minutes,
+            payload.priority, payload.deadline.isoformat() if payload.deadline else "",
+        )
+        current.append(goal)
+        save_goals(current)
+        return goal_dict(goal)
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.patch("/api/goals/{goal_id}")
+def toggle_goal(goal_id: str, payload: GoalToggle) -> dict[str, Any]:
+    goals_list = load_goals()
+    if not any(goal.id == goal_id for goal in goals_list):
+        raise HTTPException(status_code=404, detail="Không tìm thấy công việc.")
+    updated = [
+        Goal.from_dict({**g.to_dict(), "active": payload.active}) if g.id == goal_id else g
+        for g in goals_list
+    ]
+    save_goals(updated)
+    return {"items": [goal_dict(goal) for goal in updated]}
+
+
+@app.delete("/api/goals/{goal_id}")
+def delete_goal(goal_id: str) -> dict[str, bool]:
+    items = load_goals()
+    if not any(goal.id == goal_id for goal in items):
+        raise HTTPException(status_code=404, detail="Không tìm thấy công việc.")
+    save_goals([goal for goal in items if goal.id != goal_id])
+    return {"deleted": True}
+
+
+@app.post("/api/plan")
+def generate_plan(payload: PlanInput) -> dict[str, Any]:
+    if payload.start_hour >= payload.end_hour:
+        raise HTTPException(status_code=400, detail="Giờ kết thúc phải sau giờ bắt đầu.")
+    service = None
+    try:
+        service = get_service(interactive=False)
+    except Exception:
+        pass
+    try:
+        busy_ids = list(dict.fromkeys(
+            payload.busy_calendar_ids +
+            ([payload.target_calendar_id] if payload.target_calendar_id else [])
+        ))
+        busy = events_from_calendars(
+            service, busy_ids, payload.day,
+        ) if service and busy_ids else []
+        plans, skipped = plan_day(
+            load_goals(), payload.day, busy,
+            now=datetime.now(TIME_ZONE), start_hour=payload.start_hour,
+            end_hour=payload.end_hour, max_goals=payload.max_goals,
+        )
+        if payload.use_ai:
+            if not os.environ.get("OPENAI_API_KEY"):
+                raise ValueError("Chưa cấu hình AI API key.")
+            plans = [
+                proposal_for(p.goal, p.start, suggest_four_steps(p.goal)) for p in plans
+            ]
+        return {
+            "items": [proposal_dict(p) for p in plans],
+            "skipped": skipped,
+            "calendar_connected": service is not None,
+            "busy_calendars_checked": busy_ids if service is not None else [],
+        }
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.post("/api/calendar/events", status_code=201)
+def save_event(payload: EventCreate) -> dict[str, Any]:
+    """Revalidate occupied slots on every selected calendar at write time."""
+    service = connected_service()
+    goal = next((g for g in load_goals()
+                 if g.id == payload.goal_id and g.active), None)
+    if goal is None:
+        raise HTTPException(status_code=404, detail="Công việc không còn tồn tại hoặc đã tắt.")
+    if payload.start.tzinfo is None:
+        raise HTTPException(status_code=400, detail="Thời gian phải có múi giờ.")
+    start = payload.start.astimezone(TIME_ZONE)
+    if start < datetime.now(TIME_ZONE):
+        raise HTTPException(status_code=409, detail="Khung giờ bắt đầu đã qua. Hãy tạo lại đề xuất.")
+    required_marker = f"tool_calendar_goal_id={goal.id}"
+    if (BEGIN not in payload.description or END not in payload.description
+        or required_marker not in payload.description
+        or payload.description.count("[ ]") != 4):
+        raise HTTPException(
+            status_code=400,
+            detail="Mô tả phải giữ 4 checkbox [ ] và phần đánh dấu công việc.",
+        )
+    p = proposal_for(goal, start)
+    try:
+        ids = list(dict.fromkeys(payload.busy_calendar_ids + [payload.calendar_id]))
+        existing = events_from_calendars(service, ids, p.start.date())
+        if any(event_marker(event) == goal.id for event in existing):
+            raise HTTPException(status_code=409, detail="Công việc đã có trên lịch.")
+        if any(left < p.end and p.start < right for left, right in busy_periods(existing)):
+            raise HTTPException(
+                status_code=409,
+                detail="Khung giờ vừa bị chiếm. Hãy tạo lại đề xuất.",
+            )
+        event = create_proposal(service, payload.calendar_id, p, payload.description)
+        return {
+            "id": event.get("id"),
+            "url": event.get("htmlLink"),
+            "summary": event.get("summary"),
+        }
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.get("/api/calendar/events")
+def read_events(calendar_id: str, day: date) -> dict[str, Any]:
+    service = connected_service()
+    try:
+        items = list_events(service, calendar_id, day)
+        return {
+            "items": [
+                {
+                    "id": e["id"], "summary": e.get("summary", "(Không có tên)"),
+                    "description": e.get("description") or "",
+                    "start": e.get("start", {}).get("dateTime"),
+                    "end": e.get("end", {}).get("dateTime"),
+                    "url": e.get("htmlLink"),
+                    "all_day": bool(e.get("start", {}).get("date")),
+                }
+                for e in items if e.get("status") != "cancelled"
+            ]
+        }
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.post("/api/calendar/enrich-preview")
+def enrich_preview(payload: EnrichPreview) -> dict[str, Any]:
+    service = connected_service()
+    try:
+        event = service.events().get(
+            calendarId=payload.calendar_id, eventId=payload.event_id
+        ).execute()
+        start_raw = (event.get("start") or {}).get("dateTime")
+        end_raw = (event.get("end") or {}).get("dateTime")
+        if not start_raw or not end_raw:
+            raise ValueError("Chỉ hỗ trợ sự kiện có giờ bắt đầu/kết thúc cụ thể.")
+        start = datetime.fromisoformat(start_raw.replace("Z", "+00:00")).astimezone(TIME_ZONE)
+        end = datetime.fromisoformat(end_raw.replace("Z", "+00:00")).astimezone(TIME_ZONE)
+        minutes = round((end - start).total_seconds() / 60)
+        if not 20 <= minutes <= 480:
+            raise ValueError("Sự kiện phải dài từ 20 đến 480 phút.")
+        goal = Goal(
+            id=f"event_{payload.event_id}",
+            title=event.get("summary") or "Công việc",
+            outcome=payload.outcome, estimated_minutes=minutes,
+        )
+        outline = suggest_four_steps(goal) if payload.use_ai else None
+        proposal = proposal_for(goal, start, outline)
+        return {
+            "block": todo_description(proposal),
+            "expected_description": event.get("description") or "",
+            "summary": goal.title, "start": start.isoformat(),
+            "end": end.isoformat(),
+        }
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.post("/api/calendar/enrich")
+def apply_enrich(payload: EnrichApply) -> dict[str, Any]:
+    service = connected_service()
+    if (BEGIN not in payload.block or END not in payload.block
+        or payload.block.count("[ ]") != 4):
+        raise HTTPException(status_code=400, detail="Cần giữ đúng 4 TODO SMART.")
+    try:
+        event = enrich_existing_event(
+            service, payload.calendar_id, payload.event_id,
+            payload.block, payload.expected_description,
+        )
+        return {"updated": True, "url": event.get("htmlLink")}
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+frontend_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+if frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
