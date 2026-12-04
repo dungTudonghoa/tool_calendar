@@ -195,6 +195,33 @@ def _round_up_15(value: datetime) -> datetime:
     return rounded + timedelta(minutes=minute_add)
 
 
+
+def _planning_window(day: date, now: datetime | None,
+                     start_hour: int, end_hour: int) -> tuple[datetime, datetime]:
+    window_start = datetime.combine(day, time(start_hour), TIME_ZONE)
+    if end_hour == 24:
+        window_end = datetime.combine(day + timedelta(days=1), time.min, TIME_ZONE)
+    else:
+        window_end = datetime.combine(day, time(end_hour), TIME_ZONE)
+    if now is not None:
+        aware_now = now if now.tzinfo else now.replace(tzinfo=TIME_ZONE)
+        window_start = max(window_start, _round_up_15(aware_now.astimezone(TIME_ZONE)))
+    return window_start, window_end
+
+
+def _available_start(intervals: list[tuple[datetime, datetime]],
+                     window_start: datetime, window_end: datetime,
+                     duration: timedelta) -> datetime | None:
+    cursor = window_start
+    for busy_start, busy_end in intervals:
+        if busy_end <= cursor:
+            continue
+        if cursor + duration <= min(busy_start, window_end):
+            break
+        cursor = max(cursor, _round_up_15(busy_end))
+    return cursor if cursor + duration <= window_end else None
+
+
 def plan_day(
     goals: list[Goal],
     day: date,
@@ -211,11 +238,7 @@ def plan_day(
         raise ValueError("Giờ làm việc không hợp lệ.")
     if not 1 <= max_goals <= 20 or not 0 <= break_minutes <= 120:
         raise ValueError("Giới hạn hoặc thời gian nghỉ không hợp lệ.")
-    window_start = datetime.combine(day, time(start_hour), TIME_ZONE)
-    window_end = datetime.combine(day + timedelta(days=1), time.min, TIME_ZONE) if end_hour == 24 else datetime.combine(day, time(end_hour), TIME_ZONE)
-    if now is not None:
-        aware_now = now if now.tzinfo else now.replace(tzinfo=TIME_ZONE)
-        window_start = max(window_start, _round_up_15(aware_now.astimezone(TIME_ZONE)))
+    window_start, window_end = _planning_window(day, now, start_hour, end_hour)
     if window_start >= window_end:
         return [], ["Không còn thời gian làm việc trong ngày đã chọn."]
 
@@ -233,18 +256,13 @@ def plan_day(
         if goal.id in existing:
             skipped.append(f"{goal.title}: đã có trên lịch (không tạo trùng).")
             continue
-        duration = timedelta(minutes=goal.estimated_minutes)
-        cursor = window_start
-        for busy_start, busy_end in intervals:
-            if busy_end <= cursor:
-                continue
-            if cursor + duration <= min(busy_start, window_end):
-                break
-            cursor = max(cursor, _round_up_15(busy_end))
-        if cursor + duration > window_end:
+        start = _available_start(intervals, window_start, window_end,
+                                 timedelta(minutes=goal.estimated_minutes))
+        if start is None:
             skipped.append(f"{goal.title}: không tìm được khoảng trống {goal.estimated_minutes} phút.")
             continue
-        p = proposal_for(goal, cursor)
-        proposals.append(p)
-        intervals = merge_intervals(intervals + [(p.start, p.end + timedelta(minutes=break_minutes))])
+        proposal = proposal_for(goal, start)
+        proposals.append(proposal)
+        intervals = merge_intervals(
+            intervals + [(proposal.start, proposal.end + timedelta(minutes=break_minutes))])
     return proposals, skipped
