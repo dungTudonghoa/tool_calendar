@@ -1,0 +1,9 @@
+# Architecture Decision Records
+
+This directory is deliberately named `docs/decisions/` (plural) to match the mandatory reading order in AGENT.md. Files are Markdown-only and explain **WHY** a decision was made.
+
+- [0001 — React + FastAPI](0001-react-fastapi.md)
+- [0002 — Calendar description TODOs](0002-calendar-description-todos.md)
+- [0003 — Local-first REST](0003-local-first-rest.md)
+
+Use the format **Status / Context / Decision / Consequences** for any new ADR. Preserve prior decisions even if superseded; add a new record referencing the old one.

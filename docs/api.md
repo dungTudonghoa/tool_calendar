@@ -1,0 +1,139 @@
+# API specification
+
+**Implemented transport:** HTTP JSON via FastAPI under `/api`. No gRPC service or protobuf schema exists yet. Code in `src/tool_calendar/api.py` is the authoritative interface. Do not implement or document imaginary protobuf RPCs.
+
+## Common conventions
+
+- Requests/responses: `application/json`.
+- Datetimes: timezone-aware RFC 3339 / ISO 8601, e.g. `2026-12-07T09:00:00+07:00`.
+- Dates: `YYYY-MM-DD`, interpreted in `Asia/Ho_Chi_Minh`.
+- Google OAuth tokens: server-side only.
+- Errors: JSON `{"detail":"message"}`; typical codes 400, 401, 404, 409, 502.
+- This API is single-user and is only safe on loopback; it **has no public-client authentication**.
+
+## Implemented endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Service/timezone/AI flag |
+| GET | `/api/auth/status` | Whether Google OAuth is available |
+| GET | `/api/auth/connect` | Begin Google OAuth redirect |
+| GET | `/api/auth/callback` | Exchange Google OAuth code |
+| GET | `/api/calendars` | List accessible calendars and write permission |
+| GET | `/api/goals` | Get locally stored major goals |
+| POST | `/api/goals` | Create a goal |
+| PATCH | `/api/goals/{goal_id}` | Set goal's active state |
+| DELETE | `/api/goals/{goal_id}` | Remove goal from local backlog |
+| POST | `/api/plan` | Preview SMART proposals for a day |
+| POST | `/api/calendar/events` | Explicitly create one confirmed event |
+| GET | `/api/calendar/events` | Read events of selected calendar/day |
+| POST | `/api/calendar/enrich-preview` | Prepare description change |
+| POST | `/api/calendar/enrich` | Explicitly patch description only |
+
+## HTTP contract examples
+
+### POST /api/goals
+
+```json
+{
+  "title": "Chuẩn bị seminar",
+  "outcome": "01 bộ slide 15 trang và một demo chạy được",
+  "estimated_minutes": 120,
+  "priority": 4,
+  "deadline": "2026-12-10"
+}
+```
+
+Response 201: `Goal` object, with generated `id` and `active: true`.
+
+### POST /api/plan
+
+```json
+{
+  "day": "2026-12-07",
+  "start_hour": 8,
+  "end_hour": 18,
+  "max_goals": 3,
+  "busy_calendar_ids": ["primary"],
+  "target_calendar_id": "primary",
+  "use_ai": false
+}
+```
+
+Response 200:
+
+```json
+{
+  "items": [
+    {
+      "goal": {
+        "id": "demo",
+        "title": "Chuẩn bị seminar",
+        "outcome": "01 bộ slide 15 trang và một demo chạy được",
+        "estimated_minutes": 120,
+        "priority": 4,
+        "deadline": "",
+        "active": true
+      },
+      "start": "2026-12-07T08:00:00+07:00",
+      "end": "2026-12-07T10:00:00+07:00",
+      "description": "[TOOL_CALENDAR:SMART:BEGIN]\\n...\\n[TOOL_CALENDAR:SMART:END]",
+      "steps": [
+        {"title":"Xác định...", "deliverable":"01 checklist", "minutes":20, "due":"2026-12-07T08:20:00+07:00"}
+      ]
+    }
+  ],
+  "skipped": [],
+  "calendar_connected": false,
+  "busy_calendars_checked": []
+}
+```
+
+The `steps` shown above are abbreviated for brevity; runtime always returns **exactly four**.
+
+### POST /api/calendar/events
+
+```json
+{
+  "calendar_id": "primary",
+  "goal_id": "demo",
+  "start": "2026-12-07T08:00:00+07:00",
+  "description": "[TOOL_CALENDAR:SMART:BEGIN]\\n...\\n[ ] 1/4. ...\\n[ ] 2/4. ...\\n[ ] 3/4. ...\\n[ ] 4/4. ...\\ntool_calendar_goal_id=demo\\n[TOOL_CALENDAR:SMART:END]",
+  "busy_calendar_ids": ["primary"]
+}
+```
+
+Response 201: `{"id":"...","url":"...","summary":"[SMART] ..."}`. Service rechecks slots and duplicates.
+
+### POST /api/calendar/enrich-preview
+
+```json
+{
+  "calendar_id": "primary",
+  "event_id": "google-event-id",
+  "outcome": "01 báo cáo hoàn thành",
+  "use_ai": false
+}
+```
+
+Response 200: `block`, `expected_description`, `summary`, `start`, `end`.
+
+### POST /api/calendar/enrich
+
+```json
+{
+  "calendar_id": "primary",
+  "event_id": "google-event-id",
+  "expected_description": "Ghi chú trước khi cập nhật",
+  "block": "[TOOL_CALENDAR:SMART:BEGIN]\\n...4 checkboxes...\\n[TOOL_CALENDAR:SMART:END]"
+}
+```
+
+Response 200: `{"updated":true,"url":"..."}`. Server rejects stale description.
+
+## gRPC / protobuf / interfaces
+
+- **gRPC:** not implemented.
+- **Protobuf:** no `.proto` definitions; adding one now would duplicate a REST contract without a consumer.
+- **Interfaces:** concrete typed Pydantic input models (`GoalCreate`, `PlanInput`, `EventCreate`, `EnrichPreview`, `EnrichApply`) in `src/tool_calendar/api.py`; TypeScript type definitions in `src/frontend/src/api.ts`.
+- Any future migration to gRPC requires an approved ADR specifying services, messages, error mapping, auth and deployment.

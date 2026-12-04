@@ -1,0 +1,40 @@
+# Design — task planning experience
+
+## UX intent
+
+Modern, calm, readable productivity dashboard inspired by polished React/TypeScript SaaS applications. This is **design inspiration only**; do not reproduce another product's graphics or branding.
+
+## User-visible regions
+
+1. **Persistent navigation:** Today, major goals, SMART for existing events, connection/settings.
+2. **Daily overview:** date switcher, summary metrics and proposed focus duration.
+3. **Planning controls:** work window, goal count, template/opt-in AI and busy calendars.
+4. **Proposal review:** one card per major task, four ordered measurable steps and editable description.
+5. **Calendar commit:** explicit per-event confirmation and a link to the created event.
+6. **Existing-event editor:** choose a timed event, preview four TODOs, edit and explicitly patch description.
+
+## Interaction and feedback rules
+
+- Never save while editing form fields.
+- Disable Calendar write when not connected.
+- Explain when slots are not available, rather than inventing availability.
+- Keep progress/spinner visible during network requests.
+- Treat deleted goals and stale proposals as an error on commit.
+- Use mobile-responsive single-column cards and accessible labels.
+- Preserve keyboard focus indications and form contrast.
+- Format dates in Vietnamese and `Asia/Ho_Chi_Minh`.
+
+## SMART checklist structure
+
+| Step | Intent | Evidence |
+| --- | --- | --- |
+| 1 | Define acceptance criteria | Checkable criteria list |
+| 2 | Prepare resources | Named and counted inputs |
+| 3 | Execute and produce | Verifiable draft/artifact |
+| 4 | Verify against criteria | Recorded pass/fail observations |
+
+Each step receives a deadline and allocated duration. AI is an optional variation, never a requirement.
+
+## Design rationale
+
+A predictable, deterministic template remains useful offline and without per-token costs. The AI mode is user-initiated to prevent surprise billing and unnecessary disclosure. A one-card-per-goal layout keeps four TODOs visibly grouped under their parent outcome.
