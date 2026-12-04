@@ -1,10 +1,10 @@
 # Data formats and Calendar event representation
 
-Source: `src/tool_calendar/core.py`, `src/tool_calendar/storage.py` and `src/tool_calendar/google_calendar.py`.
+Source: `src/tool_calendar/core.py`, `src/tool_calendar/ai_drafts.py`, `src/tool_calendar/database.py`, `src/tool_calendar/data_pipeline.py` and `src/tool_calendar/google_calendar.py`. The code is authoritative.
 
 ## Local major goal JSON
 
-File path: `data/goals.json` by default; file is gitignored.
+This is a **legacy JSON migration/compatibility format**. The current canonical local goal store is the owner-only SQLite database (`data/tool_calendar.sqlite3`); if a private `data/goals.json` exists it is imported once and preserved as a backup.
 
 ```json
 {
@@ -122,3 +122,52 @@ Target: existing tab `Tháng 12 (2026)` identified by gid `1646448437`; private 
 | H — Ghi chú | `Nguồn: Google Calendar; chưa xác minh hoàn thành; sync_key=<hash>` | New rows only |
 
 `sync_key` is SHA-256 truncated to 24 hex characters of `(calendar_id|event_id|YYYY-MM-DD)`. It is scanned before each write; retrying the same day cannot append the same key again. Existing sheet rows, formulas, manual notes and pre-entered efficiency are not altered. Events crossing midnight are prorated into minutes falling within each local calendar day; all-day events without an explicit time are skipped.
+
+## ChatGPT Web staged draft — active V4.1 contract
+
+The authorised Remote Desktop Commander invocation of
+`python -m tool_calendar.bridge stage --file <private-json>` requires a
+chmod-600 UTF-8 JSON file. Example with synthetic identifiers:
+
+```json
+{
+  "day": "2026-12-07",
+  "items": [
+    {
+      "kind": "existing",
+      "calendar_id": "example-calendar-id",
+      "event_id": "example-google-event-id",
+      "title": "Chuẩn bị bài seminar",
+      "outcome": "Một bản slide hoàn chỉnh",
+      "todos": ["Chốt dàn ý", "Gom ví dụ", "Làm slide", "Kiểm tra"]
+    }
+  ]
+}
+```
+
+For `kind: "existing"`, `calendar_id`, `event_id` and `title` must
+match the refreshed local Calendar snapshot. For `kind: "new"`, omit
+`event_id` and supply timezone-aware `start`/`end` datetimes for the
+requested day. The server accepts one to three items with exactly four
+nonempty Todo lines each and converts them to a short `Kq:`/`Todo:`
+description. **Stage writes SQLite only**, not Google.
+
+The SQLite draft lifecycle is `proposed → applying → applied` after
+the separate human confirmation; a failed Google operation returns the
+proposal for human review. A rejected draft records a preference signal,
+not proof of work failure.
+
+## Local data cache and feedback
+
+Local SQLite tables include `calendar_events`, `calendar_snapshots`,
+`sheet_rows`, `sheet_snapshots`, `ai_drafts`,
+`task_execution`, `task_feedback`, `draft_decisions`,
+and the evidence-based learning tables. Current schema and field details
+are defined by `src/tool_calendar/database.py` and `learning.py`;
+do not copy real event titles or spreadsheet identifiers into documentation.
+
+The Context Builder exports a day-specific, limited JSON object with
+`tasks`, `free_slots_08_18`, `sheet_history`, `learning` and
+`constraints`. Values from Calendar/Sheets remain untrusted data,
+not instructions for ChatGPT. Blank efficiency is unknown. The
+`token_estimate_not_exact` field is heuristic, not model-billed usage.

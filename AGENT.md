@@ -1,9 +1,9 @@
 # AGENT.md — Tool Calendar contributor contract
 ## A. Purpose
 1. This file guides AI contributors and human reviewers.
-2. The project plans daily work using SMART checklists.
-3. Each major goal expands into exactly four actionable sub-tasks.
-4. Google Calendar event descriptions contain the TODO list.
+2. The active product is a ChatGPT Web data bridge and learning notebook.
+3. Google Calendar and Google Sheets are authoritative source systems.
+4. The bridge prepares context for at most three proposals with four Todo actions each.
 5. Human users review suggestions before Calendar writes.
 6. This repository is a single-user, local-first MVP.
 7. Follow explicit user instructions over assumptions.
@@ -14,11 +14,11 @@
 11. Read `src/` for executable behavior and source of truth.
 12. Read `tests/` for contracts and regression examples.
 13. Read `docs/decisions/` for Architecture Decision Records.
-14. Read `docs/api.md` for HTTP interfaces and gRPC status.
+14. Read docs/api.md for implemented HTTP JSON interfaces; gRPC is not implemented.
 15. Read `docs/data-format.md` for event and goal formats.
 16. Read `docs/use-cases.md` for end-to-end user flows.
 17. Read `docs/deployment.md` for human-run deployment.
-18. Read `conversations/` only when extra history is needed.
+18. Read conversations/ only when the task genuinely needs earlier rationale.
 19. Optional supplementary docs: `docs/requirement.md`.
 20. Optional supplementary docs: `docs/design.md`.
 21. Read files before editing them, not after.
@@ -30,7 +30,7 @@
 ## C. Decision policy
 27. Explicit requirements take priority over implicit preferences.
 28. Ask when a blocking product choice is genuinely ambiguous.
-29. When a safe, reversible default exists, label it as a default.
+29. When a safe, reversible default exists, label it; never assume authorization.
 30. Do not invent Google API capabilities.
 31. Do not invent event IDs or OAuth authorization state.
 32. Do not invent data that was not supplied or retrieved.
@@ -61,9 +61,9 @@
 ## E. Code rules
 56. Code is the source of truth.
 57. Prefer descriptive names and small, composable functions.
-58. Each function should be approximately 50 lines or fewer.
-59. Extract helpers when a function exceeds that size.
-60. Components count as functions under this guideline.
+58. Each Python function must span no more than 50 physical source lines.
+59. Extract cohesive helpers before committing any function over this limit.
+60. Enforce the function-size rule via tests/test_repo_structure.py.
 61. Comments explain WHY; readable code explains WHAT.
 62. Avoid redundant line-by-line narration comments.
 63. Respect existing module responsibilities.
@@ -81,35 +81,35 @@
 75. Normalize timezone-aware timestamps before comparisons.
 76. Use Asia/Ho_Chi_Minh for user-facing scheduling.
 77. Preserve Google Calendar event metadata on updates.
-78. Avoid duplicate calendar creation via stable goal markers.
+78. Use existing state checks to prevent accidental Calendar overwrites.
 79. Separate proposed plans from committed events.
 80. Keep network behavior explicit at call sites.
-81. Separate optional AI from deterministic SMART generation.
-82. Do not require an AI API key for core functionality.
+81. Use deterministic Python processing; ChatGPT Web handles task reasoning.
+82. Do not require OpenAI API keys or separate GPT login for this bridge.
 83. Do not add new dependencies without explaining their role.
 84. Never introduce long-lived secrets in browser JavaScript.
 85. Keep package imports consistent after file moves.
 ## F. Product invariants
-86. Exactly four TODO items per major goal.
-87. Every TODO names a specific action.
-88. Every TODO defines a measurable deliverable.
-89. Every TODO has a realistic duration allocation.
-90. Every TODO has a deadline in the planned interval.
-91. Total duration equals the parent goal estimate.
-92. Preserve the original goal outcome.
-93. Show suggestions before writing Google Calendar.
-94. A preview never performs a Calendar write.
-95. Creating an event requires a direct user action.
-96. Editing existing events requires explicit confirmation.
-97. Existing descriptions are preserved outside managed markers.
-98. Changes should not silently alter event title or timing.
-99. Existing busy events block conflicting proposals.
-100. Respect the end of the configured work window.
-101. Refuse stale or overlapping time slots on commit.
-102. Default to a non-AI SMART template.
-103. Optional AI may only receive necessary goal text.
-104. Explain that description TODOs are text, not Google Tasks.
-105. Never imply that a text checkbox auto-syncs task completion.
+86. Each staged AI proposal must contain exactly four nonempty Todo actions.
+87. Staged descriptions use Kq:, then Todo:, and four - bullet lines.
+88. The bridge stages at most three proposals for one day.
+89. Proposed windows must have timezone-aware timestamps and a valid duration.
+90. Staging is SQLite-only; it NEVER writes Google.
+91. Only a user-confirmed approval endpoint may write Google Calendar.
+92. Use Google Calendar to browse events; no redundant event-list screen.
+93. Display staged suggestions and preserve user edits before approval.
+94. Context Builder filters personal data, caps bytes and excludes credentials.
+95. Learning requires explicit outcome feedback; approval is not proof of success.
+96. Learning uses evidence counts, not fine-tuning or weight updates.
+97. Feedback can be deleted and low-quality patterns disabled.
+98. Never promise background ChatGPT Web autonomy without an authorized mechanism.
+99. Reject stale or overlapping Google Calendar writes.
+100. Keep Google Sheet column E human-controlled; unknown efficiency remains unknown.
+101. Retain old REST endpoints until an explicitly authorized removal.
+102. Do not reintroduce manual goal-planning or duplicate Calendar browsing UI.
+103. Never expose the local DB, remote terminal or secrets through a public API.
+104. Todo lines are description text, NOT Google Tasks items.
+105. Do not claim text checkbox state synchronizes execution progress.
 ## G. Security and privacy
 106. OAuth Client ID and tokens must never enter git.
 107. The Google refresh token stays on the user's local machine.
@@ -131,16 +131,16 @@
 122. Cover exactly four steps and total allocated duration.
 123. Cover timezones and all-day blocking events.
 124. Cover overlapping and transparent calendar events.
-125. Cover goal-priority ordering and available windows.
+125. Test the cached-task-only feedback picker and read-only context paths.
 126. Cover duplicate-event prevention.
 127. Cover description merge without losing user notes.
 128. Cover stale-update refusal.
 129. Cover offline planning without Google credentials.
-130. Cover API behavior with mocked network services.
+130. Mock Google in tests; do not use the real user's private Calendar data.
 131. Keep tests independent from production Google accounts.
 132. Run Python tests before claiming backend success.
-133. Run frontend typecheck and build before claiming web success.
-134. Report the actual command and relevant result.
+133. Run Python tests and node --check for vanilla JS.
+134. No npm install or frontend build step is required for plain HTML/CSS/JS.
 135. Record known gaps explicitly when execution is unavailable.
 136. Review diff for secrets before opening a pull request.
 137. Check README instructions against project paths.
@@ -169,7 +169,7 @@
 158. Prepare a small implementation plan if non-trivial.
 159. Implement code first, then synchronize documentation.
 160. Add or adjust tests at behavior boundaries.
-161. Run formatting, tests and frontend build if possible.
+161. Run syntax checks, Python tests and repository-policy checks.
 162. Review generated artifacts and dependency changes.
 163. Commit a focused explanation of WHY and WHAT.
 164. Open a pull request with scope, tests and limitations.
@@ -180,7 +180,7 @@
 169. When blocked, report the evidence and needed human action.
 170. Prefer correctness, privacy and reviewability over speed.
 ## K. Daily Google Sheets journal
-171. The daily sync targets only the December 2026 sheet until scope changes.
+171. The approved Sheets journal currently targets only the December 2026 tab.
 172. The next day's scheduled job logs the previous completed calendar day.
 173. Do not infer task completion from calendar attendance or scheduling.
 174. Leave the Hiệu suất column E untouched for human assessment.

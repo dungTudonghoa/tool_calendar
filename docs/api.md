@@ -135,7 +135,7 @@ Response 200: `{"updated":true,"url":"..."}`. Server rejects stale description.
 
 - **gRPC:** not implemented.
 - **Protobuf:** no `.proto` definitions; adding one now would duplicate a REST contract without a consumer.
-- **Interfaces:** concrete typed Pydantic input models (`GoalCreate`, `PlanInput`, `EventCreate`, `EnrichPreview`, `EnrichApply`) in `src/tool_calendar/api.py`; TypeScript type definitions in `src/frontend/src/api.ts`.
+- **Interfaces:** concrete typed Pydantic input models in `src/tool_calendar/api.py` and plain JavaScript request/response handling in `src/tool_calendar/static/app.js`. The former React/TypeScript frontend has been removed from the current source.
 - Any future migration to gRPC requires an approved ADR specifying services, messages, error mapping, auth and deployment.
 
 ## Non-HTTP integration: scheduled Google Sheets journal

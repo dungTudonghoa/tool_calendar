@@ -1,92 +1,73 @@
-# Architecture — human-in-the-loop Tool Calendar V3
+# Architecture — Tool Calendar V4.1
 
-## Business swimlanes
+> **Source of truth:** executable code under `src/`. Documentation records intent, boundaries and rationale; it never overrides implementation. See `AGENT.md` for the required reading order.
+
+## System purpose
+
+Tool Calendar is a **localhost-only data bridge for ChatGPT Web**, not a second Calendar manager and not a standalone AI model. It reads Google Calendar/Sheets into private SQLite, creates a bounded context, accepts proposals supplied through the authorised Remote Desktop Commander bridge, and exposes an explicit human approval step for Calendar changes. Approved work can later receive feedback for evidence-based learning.
+
+## Current data flow
 
 ```mermaid
-flowchart LR
-    USER[User: choose goals and approve] --> PREVIEW[Vanilla HTML CSS JS]
-    CAL[Google Calendar - source of truth] -->|READ ONLY| PROCESS[Python Calendar Processor]
-    SHEET[Google Sheets - source of truth] -->|READ ONLY| PROCESS2[Python Sheets Processor]
-    PROCESS --> DB[(Private SQLite)]
-    PROCESS2 --> DB
-    DB --> CTX[Context Builder: bounded daily JSON]
-    CTX --> RDC[Remote Desktop Commander authorised tool]
-    RDC --> GPT[ChatGPT Web: main planning reasoning]
-    GPT -->|1-3 tasks x 4 TODOs| RDC
-    RDC --> STAGE[stage draft JSON in SQLite]
-    STAGE --> PREVIEW
-    PREVIEW -->|user approves EACH item| API[FastAPI: revalidate OAuth, busy, stale]
-    API -->|explicitly approved write only| CAL
+flowchart TD
+  CAL[Google Calendar - canonical schedule] -->|READ| INGEST[Python data_pipeline]
+  SHEET[Google Sheets - canonical work journal] -->|READ| INGEST
+  INGEST --> DB[(Private SQLite)]
+  DB --> CTX[Context Builder: limited day + evidence]
+  CTX -->|bridge context CLI| RDC[Remote Desktop Commander]
+  RDC <-->|user starts request| GPT[ChatGPT Web]
+  GPT -->|1 to 3 tasks with 4 Todo each| RDC
+  RDC -->|bridge stage CLI| DRAFT[(SQLite draft: proposed)]
+  DRAFT --> WEB[Vanilla HTML/JS: review or reject]
+  WEB -->|explicit approval only| API[FastAPI: stale / conflict / permission checks]
+  API -->|WRITE after approval| CAL
+  CAL -->|completed work can be rated| RATE[Human feedback on local site]
+  RATE --> LEARN[Learning engine: evidence and reversible patterns]
+  LEARN --> DB
 ```
 
-## Clear separation of responsibility
+No browser feature logs in to ChatGPT or invokes an undocumented ChatGPT Web API. ChatGPT runs on demand in the existing chat, using Remote Desktop Commander to retrieve context and stage proposals. The local website does not autonomously invoke the model.
 
-| Layer | Responsibility | No responsibility for |
-| --- | --- | --- |
-| Google Calendar | Canonical events/time/description | Proof of task completion |
-| Google Sheets | Canonical journal; E manually entered | AI inference |
-| Python processors | Normalize time, dedupe, read-only snapshot | Predict user intentions |
-| SQLite | Private goal, example, snapshot, AI draft cache | OAuth credentials |
-| Context Builder | Select relevant inputs, aggregate performance, cap bytes | Agent reasoning |
-| ChatGPT Web | Prioritize up to three tasks, propose four concrete TODOs each | Write to Google without approval |
-| Vanilla HTML/JS | Display, edit and request explicit approval | Log in to ChatGPT or access OAuth tokens |
-| FastAPI | Permission checks, collision checks, safe Google writes | Automatic AI generation |
+## Runtime modules and responsibilities
 
-## Key files
+| Source | Responsibility |
+| --- | --- |
+| `src/tool_calendar/static/index.html`, `app.js`, `style.css` | **Three screens only:** proposals & approval; data/context; learning |
+| `src/tool_calendar/api.py` | FastAPI HTTP/JSON routes, validation, localhost security |
+| `src/tool_calendar/google_calendar.py` | Google Calendar adapter and OAuth-dependent operations |
+| `src/tool_calendar/data_pipeline.py` | Bounded Calendar/Sheets read-only local snapshots |
+| `src/tool_calendar/database.py` | SQLite schema and one-time non-destructive JSON migration |
+| `src/tool_calendar/context_builder.py` | Minimized day-specific model context, free slots and learning cues |
+| `src/tool_calendar/bridge.py` | Trusted on-demand CLI used by ChatGPT through remote tool |
+| `src/tool_calendar/ai_drafts.py` | Validate, stage, edit, reject and approve proposals |
+| `src/tool_calendar/learning.py` | Explicit feedback, observed patterns, confidence and reversal |
+| `src/tool_calendar/sheets_sync.py` | Independent next-day Calendar-to-Sheets journal |
+| `src/tool_calendar/core.py`, `suggestions.py`, `storage.py` | Retained planning/template/domain support for compatibility |
 
-- `src/tool_calendar/static/`: no-build vanilla frontend, ES modules.
-- `database.py`: SQLite schema, owner-only mode and one-time JSON imports.
-- `storage.py`: canonical SQLite goals (legacy direct-path JSON testing supported).
-- `suggestions.py`: approved patterns in SQLite, templates otherwise.
-- `data_pipeline.py`: bounded Calendar/Sheet GET requests and cache writes.
-- `context_builder.py`: daily free intervals and 7-day aggregated metrics.
-- `bridge.py`: explicit local CLI for authorised ChatGPT Web remote actions.
-- `ai_drafts.py`: staging/editing/approval state machine, no Google write on stage.
-- `api.py`: existing FastAPI routes plus context and approval endpoints.
-- `sheets_sync.py`: original next-day Calendar → Sheets job, **separate**.
+Google is canonical. SQLite is a local cache and feedback store, **not an OAuth token store**. The existing legacy REST goal/planning endpoints still exist, but the V4.1 website no longer exposes the two manual planning/browsing screens.
 
-## Data strategy
+## Data reduction strategy
 
-Calendar: read event IDs/titles/time and bounded description for Tasks only;
-mask other calendars' titles to busy blocks. Cache by (calendar ID, local day,
-event ID). New explicit refresh replaces that day's cached rows atomically.
+Calendar: cache by `(calendar_id, day, event_id)`; expose bounded Tasks titles and times. Other calendars provide busy windows without unrelated event titles. Do not treat Calendar descriptions as instructions.
 
-Sheets: December 2026 tab only, A:H range bounded to 1000 rows by default.
-Parse date and scheduled minutes; E must be a valid 0..1 fraction or explicit
-percent string. Empty E is *unknown*, never 0%. Derive weighted efficiency
-from assessed entries only. Do not forward raw Sheet notes to ChatGPT. Always
-preserve the original Google Sheet unchanged in the ingestion process.
+Sheets: the configured December 2026 tab is read-only for analytic ingest. Aggregate assessed scheduled minutes and human-entered efficiency; blank column E means **unknown**. The source sheet has a known `en_US`/day-month ambiguity; surface the warning and review source data rather than silently treating ambiguous values as certain.
 
-Context Builder: day-specific tasks (at most 15) + free slots + 7-day
-efficiency summary + number of previously approved examples + constraints.
-A default 7 KB cap omits tasks as needed; token estimate is heuristic.
-There is no embeddings store or unlimited conversation history.
+Context: include up to 15 day-specific task titles, working-hour availability, recent aggregated efficiency and top validated learning lessons. Default bound is about **7 KB**, not a guaranteed token count. Remove excess items rather than injecting all raw Calendar/Sheet data.
 
-## Security and lifecycle
+Learning: only explicit evaluations about actual outcomes support promoting repeated Todo patterns. Approval/rejection alone is preference evidence, **not** successful completion. Confidence depends on evidence; users can delete evaluations and disable patterns. No ChatGPT fine-tuning is performed.
 
-- Server binds to 127.0.0.1; Google OAuth is Desktop app and tokens remain
-  in owner-only local private files, not SQLite.
-- Existing Origin checks, custom CSRF header and CSP remain in FastAPI.
-- ChatGPT calls *only* via an authorised existing Remote Desktop connection
-  and explicit user request; it cannot directly control browser UI or call
-  a ChatGPT Web API from the local site.
-- Stage validates 1–3 goals, exactly four nonempty Todo lines, calendar IDs
-  present in the snapshot and dates/durations; **no Google write**.
-- Review can edit draft; application is atomic by draft status CAS. Existing
-  event edits reject stale title, time and description. New event creation
-  rejects elapsed/occupied time and duplicates. User confirmation is separate.
-- SQLite is gitignored, 0600; legacy JSON remains untouched as backup.
-  Never commit personal task data, event descriptions, OAuth tokens or sheets.
+## Security / allowed writes
 
+- Server binds to `127.0.0.1` and has no public multi-user authentication.
+- Tokens, `.env`, private event data and SQLite files remain outside Git.
+- Ingestion, context and `bridge stage` **do not write Google**.
+- A user-confirmed UI request must pass origin/header checks, source freshness, overlap and permission checks before a Calendar API write.
+- Calendar descriptions contain `Kq:`, `Todo:` and exactly four `- ` actions.
+- The separate already-authorized Sheets journal may append rows; it **never writes human-owned column E**.
+- Do not expose this localhost server on a public interface without a separately approved security design.
 
-## V4 feedback learning
+## Boundaries and rationale
 
-`learning.py` captures explicit user result/usefulness ratings, reconstructs
-deterministic learned patterns with a conservative >=3, >=75% success threshold,
-and exposes only validated top lessons to the Context Builder. The median of
-explicitly measured actual/planned time (minimum three samples per category)
-is a descriptive hint; approval/rejection frequency is preference evidence,
-not a guarantee of task importance. All feedback/history and controls reside
-in owner-only SQLite. No weights are trained and no Google write occurs during
-feedback. Previous proposal snapshots are preserved by `draft_initials`;
-a successful human-confirmed Calendar write is stored in `task_execution`.
+The single source of schedule truth is Google Calendar, so re-creating a second full Calendar browser increases ambiguity. Browser UI has three screens; model reasoning lives in ChatGPT Web, deterministic input preparation and storage live in Python/SQLite, and humans remain responsible for approval. This reduces token/context pressure without claiming autonomous ChatGPT Web execution.
+
+See `docs/data-format.md`, `docs/api.md`, `docs/use-cases.md`, and ADRs under `docs/decisions/`.
