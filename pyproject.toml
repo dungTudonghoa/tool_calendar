@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tool-calendar"
 version = "0.2.0"
-description = "React + FastAPI daily SMART work planner for Google Calendar"
+description = "Daily SMART task planner with React, FastAPI and Google Calendar"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.112,<1",
@@ -20,5 +20,9 @@ dependencies = [
 ai = ["openai>=1.68,<4", "pydantic>=2,<3"]
 dev = ["pytest>=8,<10", "httpx>=0.27,<1"]
 
+[tool.setuptools]
+package-dir = {"" = "src"}
+
 [tool.setuptools.packages.find]
+where = ["src"]
 include = ["tool_calendar*"]
