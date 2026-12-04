@@ -29,3 +29,11 @@ node_modules/
 
 # User-approved private task examples; never upload to GitHub
 data/todo_examples.json
+# Private SQLite cache and WAL/shm files (not source control)
+data/*.sqlite3
+data/*.sqlite3-wal
+data/*.sqlite3-shm
+data/ai_draft_input.json
+
+# Legacy React development files may remain locally, but V3 does not use them
+/src/frontend/

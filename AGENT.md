@@ -70,10 +70,10 @@
 64. Keep framework-specific code outside pure planning logic.
 65. Keep Calendar API calls outside core domain functions.
 66. Keep storage concerns outside schedule selection logic.
-67. Keep React presentation separate from API transport.
+67. Keep vanilla HTML/CSS/JS presentation separate from API transport.
 68. Put executable code under `src/`.
 69. Put Python package under `src/tool_calendar/`.
-70. Put React client under `src/frontend/`.
+70. Put vanilla HTML/CSS/JS assets under `src/tool_calendar/static/`.
 71. Put automated checks under `tests/`.
 72. Never re-introduce Streamlit.
 73. Prefer plain data types at module boundaries.

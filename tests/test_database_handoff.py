@@ -1,0 +1,233 @@
+"""Offline contracts: legacy migration, minimal context and human approval gate."""
+from __future__ import annotations
+
+import json
+import os
+import stat
+import tempfile
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tool_calendar.ai_drafts import apply_draft, edit_draft, list_drafts, stage_proposals
+from tool_calendar.context_builder import build_context
+from tool_calendar.data_pipeline import _day, _efficiency, refresh_calendar, refresh_sheet
+from tool_calendar.database import connect, import_legacy_once
+from tool_calendar.storage import load_goals, save_goals
+from tool_calendar.core import Goal
+
+
+@contextmanager
+def isolated_data():
+    with tempfile.TemporaryDirectory() as folder:
+        base = Path(folder)
+        paths = {"TOOL_CALENDAR_DB_PATH": str(base / "private.sqlite3"),
+                 "TOOL_CALENDAR_DATA": str(base / "old-goals.json"),
+                 "TOOL_CALENDAR_TODO_EXAMPLES": str(base / "old-examples.json")}
+        with patch.dict(os.environ, paths):
+            yield base
+
+
+def seed_calendar(day: date, cid="tasks", event_id="event1"):
+    with connect() as conn:
+        conn.execute("INSERT INTO calendar_snapshots VALUES(?,?,?)",
+                     (cid, day.isoformat(), "2026-12-04T00:00:00Z"))
+        conn.execute("""INSERT INTO calendar_events
+        (calendar_id,day,event_id,title,description,start_at,end_at,
+         all_day,source_updated_at,cached_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?)""",
+         (cid, day.isoformat(), event_id, "Làm slide sản phẩm", "Ghi chú riêng",
+          day.isoformat() + "T09:00:00+07:00",
+          day.isoformat() + "T10:00:00+07:00", 0, None, "2026-12-04T00:00:00Z"))
+
+
+def valid_existing(day):
+    return {"kind": "existing", "calendar_id": "tasks", "event_id": "event1",
+            "title": "Làm slide sản phẩm", "outcome": "10 slide hoàn chỉnh",
+            "todos": ["Chốt dàn ý", "Gom hình", "Dựng slide", "Review"]}
+
+
+def test_private_db_and_non_destructive_legacy_import():
+    with isolated_data() as base:
+        old = [{"id": "g1", "title": "Làm slide", "outcome": "10 slide",
+                "estimated_minutes": 60, "priority": 3}]
+        (base / "old-goals.json").write_text(json.dumps(old), encoding="utf-8")
+        example = {"version": 1, "items": [{
+            "title": "Thiết kế demo", "outcome": "Demo chạy", "category": "software",
+            "steps": ["Phác thảo", "Viết mã", "Thử nghiệm", "Review"]}]}
+        (base / "old-examples.json").write_text(
+            json.dumps(example, ensure_ascii=False), encoding="utf-8")
+        result = load_goals()
+        assert len(result) == 1 and result[0].id == "g1"
+        with connect() as db:
+            assert db.execute("SELECT count(*) FROM approved_examples").fetchone()[0] == 1
+            assert import_legacy_once(db)["goals"] == 0
+        db_file = base / "private.sqlite3"
+        assert stat.S_IMODE(db_file.stat().st_mode) == 0o600
+        assert (base / "old-goals.json").exists()
+        assert (base / "old-examples.json").exists()
+        save_goals([Goal("g2", "Viết code", "API", 60)])
+        assert [g.id for g in load_goals()] == ["g2"]
+        assert json.loads((base / "old-goals.json").read_text()) == old
+
+
+def test_sheet_efficiency_blank_is_unknown():
+    assert _efficiency(None) is None
+    assert _efficiency("") is None
+    assert _efficiency("0%") == 0
+    assert _efficiency("75%") == 0.75
+    assert _efficiency(0.8) == 0.8
+    assert _efficiency(80) is None
+    assert _day(46360) is not None
+    assert _day("03/12/2026") == "2026-12-03"
+
+
+def test_context_bounded_without_raw_notes():
+    with isolated_data():
+        day = date(2026, 12, 5)
+        seed_calendar(day)
+        with connect() as db:
+            db.execute("""INSERT INTO sheet_rows VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                       ("fake", 1, 5, "2026-12-04", "Môn học", 60,
+                        None, None, None, "private notes must never leak", "now"))
+            db.execute("""INSERT INTO sheet_rows VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                       ("fake", 1, 6, "2026-12-04", "Môn học", 100,
+                        0.8, 80, 20, "another private note", "now"))
+        context = build_context(day)
+        assert len(context["tasks"]) == 1
+        assert "09:00-10:00" not in context["free_slots_08_18"]
+        assert context["sheet_history"]["assessed_rows"] == 1
+        assert context["sheet_history"]["unassessed_rows"] == 1
+        assert context["sheet_history"]["weighted_efficiency"] == 0.8
+        assert "private notes" not in json.dumps(context)
+        assert len(json.dumps(context, ensure_ascii=False).encode()) < 7000
+
+
+def test_staging_alone_never_writes_and_duplicate_apply_is_blocked():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        proposal_ids = stage_proposals(day, [valid_existing(day)])
+        assert len(proposal_ids) == 1
+        row = list_drafts(day)[0]
+        assert row["description"].count("\n- ") == 4
+        assert edit_draft(row["id"], row["description"].replace(
+            "- Review", "- Review và kiểm tra"))
+        with (
+            patch("tool_calendar.ai_drafts.get_service", return_value=object()),
+            patch("tool_calendar.ai_drafts._apply_existing",
+                  return_value={"htmlLink": "https://example.invalid/test"}),
+            patch("tool_calendar.ai_drafts.remember_approved", return_value=True),
+        ):
+            result = apply_draft(proposal_ids[0])
+        assert result["applied"]
+        assert list_drafts(day) == []
+        with pytest.raises(ValueError):
+            apply_draft(proposal_ids[0])
+
+
+def test_bad_or_missing_calendar_snapshot_does_not_stage():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        with pytest.raises(ValueError):
+            stage_proposals(day, [valid_existing(day)])
+        seed_calendar(day)
+        bad = valid_existing(day)
+        bad["todos"] = ["only one"]
+        with pytest.raises(ValueError):
+            stage_proposals(day, [bad])
+        assert list_drafts(day) == []
+
+
+def test_new_draft_requires_valid_time_and_snapshot():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        item = {"kind": "new", "calendar_id": "tasks",
+                "title": "Viết báo cáo", "outcome": "Bản báo cáo",
+                "start": "2099-12-05T11:00:00+07:00",
+                "end": "2099-12-05T12:00:00+07:00",
+                "todos": ["Dàn ý", "Thu thập nguồn", "Viết", "Review"]}
+        assert len(stage_proposals(day, [item])) == 1
+        item["end"] = "2099-12-05T10:00:00+07:00"
+        with pytest.raises(ValueError):
+            stage_proposals(day, [item])
+
+
+def test_api_context_and_drafts_do_not_require_google_writes():
+    from tool_calendar.api import app
+    client = TestClient(app, headers={"X-Tool-Calendar-Request": "1"})
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        result = client.get("/api/data/context?day=2099-12-05")
+        assert result.status_code == 200, result.text
+        assert result.json()["calendar_cache"]["cached_events"] == 1
+        ids = stage_proposals(day, [valid_existing(day)])
+        listed = client.get("/api/ai/drafts?day=2099-12-05")
+        assert listed.status_code == 200
+        assert listed.json()["items"][0]["id"] == ids[0]
+        change = client.patch("/api/ai/drafts/" + ids[0], json={
+            "description": "Kq: 10 slide\nTodo:\n- One\n- Two\n- Three\n- Four"})
+        assert change.status_code == 200
+        missing = client.post("/api/ai/drafts/not-an-id/apply", json={})
+        assert missing.status_code == 400
+
+
+
+def test_vanilla_assets_served_without_react_or_vite():
+    from tool_calendar.api import app
+    client = TestClient(app)
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "<html lang=\"vi\">" in home.text
+    assert 'src="/app.js"' in home.text
+    assert "react-dom" not in home.text.lower()
+    js = client.get("/app.js")
+    css = client.get("/style.css")
+    assert js.status_code == css.status_code == 200
+    assert "function renderDrafts()" in js.text
+    assert "grid-template-columns" in css.text
+
+
+def test_user_context_does_not_fetch_remote_google_by_itself():
+    from tool_calendar.api import app
+    client = TestClient(app)
+    with (
+        isolated_data(),
+        patch("tool_calendar.data_pipeline.get_service",
+              side_effect=AssertionError("Never fetch Google on context GET")),
+    ):
+        r = client.get("/api/data/context?day=2099-12-05")
+        assert r.status_code == 200
+        assert r.json()["tasks"] == []
+
+
+def test_invalid_draft_edit_does_not_change_memory():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        token = stage_proposals(day, [valid_existing(day)])[0]
+        old = list_drafts(day)[0]["description"]
+        with pytest.raises(ValueError):
+            edit_draft(token, "Kq: Only one\nTodo:\n- Item")
+        assert list_drafts(day)[0]["description"] == old
+
+
+def test_failed_google_apply_releases_proposal_for_review():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        token = stage_proposals(day, [valid_existing(day)])[0]
+        with (
+            patch("tool_calendar.ai_drafts.get_service", return_value=object()),
+            patch("tool_calendar.ai_drafts._apply_existing",
+                  side_effect=ValueError("stale source")),
+        ):
+            with pytest.raises(ValueError, match="stale"):
+                apply_draft(token)
+        assert len(list_drafts(day)) == 1

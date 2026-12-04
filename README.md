@@ -1,139 +1,148 @@
-# Tool Calendar
+# Tool Calendar · Local-first work planner
 
-**Local-first daily work planner** using **React + TypeScript + Vite**, **FastAPI**, and **Google Calendar**. Each major goal is broken down into **exactly four SMART TODOs**, stored as **a short result and four bullets inside a Google Calendar event description**. The user previews and confirms changes before they are written.
+A personal planning app with **HTML + CSS + JavaScript (ES modules)**,
+**FastAPI**, **SQLite**, Google Calendar and Google Sheets.
 
-## Required reading order
+The goal is a **10-minute morning workflow**:
+1. You pick the day's important outcomes.
+2. A local read-only processor caches selected Calendar events and existing
+   December 2026 Sheet metrics in SQLite.
+3. ChatGPT Web may read a compact context through **Remote Desktop Commander**
+   in an authorised conversation and stage up to three proposals, four Todo
+   lines each. This never requires signing in to ChatGPT from the website.
+4. You review/edit the staged drafts **in the local website**, then explicitly
+   approve any Google Calendar write.
 
-1. [AGENT.md](AGENT.md) — human/AI rules, constraints, source-of-truth policy
-2. [docs/architect.md](docs/architect.md) — architecture
-3. [src/](src/) — **code is the source of truth**
-4. [tests/](tests/) — test cases
-5. [docs/decisions/](docs/decisions/) — Architecture Decision Records
-6. [docs/api.md](docs/api.md) — implemented HTTP JSON contracts
-7. [docs/data-format.md](docs/data-format.md) — goal/event formats
-8. [docs/use-cases.md](docs/use-cases.md) — scenarios
-9. [docs/deployment.md](docs/deployment.md) — local deployment
-10. [conversations/](conversations/) — decisions discussed with users, when needed
+ChatGPT Web is NOT an API that arbitrary localhost JavaScript can call, and
+opening the website does not automatically start or run the ChatGPT agent.
+The agent loop is **on-demand in the ChatGPT conversation** using a connected
+Remote Desktop Commander. A future always-on integration would require a
+different connector/tunnel/agent architecture. No OpenAI API key, subscription
+transfer, model login or paid inference call is needed by this MVP.
 
-More context: [Requirements](docs/requirement.md) · [UI/behavior design](docs/design.md).
-
-## Project layout
+## Architecture
 
 ```text
-.
-├── AGENT.md                       # 190-line contributor contract
-├── README.md
-├── src/
-│   ├── tool_calendar/             # Python package: domain, OAuth, API, storage, CLI
-│   │   ├── api.py                  # FastAPI routes
-│   │   ├── core.py                 # Pure SMART and calendar-free-slot algorithms
-│   │   ├── google_calendar.py      # Google Calendar API adapter
-│   │   ├── ai.py                   # Optional AI
-│   │   ├── storage.py
-│   │   └── cli.py
-│   └── frontend/                  # Vite React TypeScript application
-│       └── src/                   # Components, pages, API client, CSS
-├── tests/                         # Python unit/API regression tests
-├── docs/
-│   ├── requirement.md
-│   ├── architect.md
-│   ├── design.md
-│   ├── decisions/
-│   ├── api.md
-│   ├── data-format.md
-│   ├── use-cases.md
-│   └── deployment.md
-├── conversations/                 # Non-sensitive decision summaries
-├── data/goals.example.json
-└── pyproject.toml
+Google Calendar ── READ ONLY ──┐
+                               ├── Python processors → Private SQLite
+Google Sheets ──── READ ONLY ──┘                        │
+                                                     filtered + bounded
+                                                         context
+ChatGPT Web ↔ Remote Desktop Commander ↔ bridge.py (CLI, NOT public HTTP)
+                            │
+                            └── staged SQLite drafts
+                                       │
+                           HTML/CSS/JS review screen
+                                       │
+                         HUMAN "Approve" click ONLY
+                                       │
+                           Google Calendar write API
 ```
 
-## One-screen Calendar/Sheets workflow
+Google remains the source of truth. SQLite is a local cache and the home for
+goals, explicit approved Todo examples and AI drafts. The original JSON
+backups are imported once without deletion. Tokens stay in a private file
+outside SQLite. The data/context endpoints are loopback-only and the app is
+**not safe to host publicly** without additional authentication.
 
-Keep three browser tabs open: tool_calendar (one-screen assistant), Google Calendar, and Google Sheets. Select an existing Calendar event or propose a new slot, inspect exactly four SMART TODOs, edit the description, and click **Sao chép nội dung / Sao chép TODO** to paste into Calendar. You can also choose a confirmed direct Calendar write. The deterministic SMART mode is free and is the only mode exposed in this lightweight assistant.
+## Installation (no frontend framework/build step)
 
-The next-day local timer imports timed events from the Calendar **Tasks** into the existing Sheet. Only **E / Hiệu suất** needs human input; F/G are conditional formulas, and the importer never writes E. The timer must be activated on the user's actual machine; a configured destination or visible status alone is not proof that scheduling runs.
-
-## Quick start (local machine)
-
-Requires **Python 3.11+** and **Node.js 20+**.
+Requires Python 3.11+, Google Calendar and Sheets API OAuth Desktop credentials.
 
 ```bash
 git clone https://github.com/dungTudonghoa/tool_calendar.git
 cd tool_calendar
-git checkout feat/daily-smart-planner
-
+git switch feat/chatgpt-human-in-loop
 python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000 --no-access-log
+.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-In a **second terminal**:
+Open **http://127.0.0.1:8000/** on the same machine. Static assets are
+served directly by FastAPI. **No React, Vite, npm, Node.js or frontend build
+is required to run the app.** Node may be used *only* by GitHub Actions to
+syntax-check the JavaScript source.
+
+Set Google credentials and private Sheet configuration in a gitignored
+`.env` (see `docs/deployment.md`); do not commit any secrets.
+If the existing Fedora systemd web service is installed, it can serve this
+version after an explicit restart. The existing separate nightly Sheets timer
+is unchanged and keeps **column E (Hiệu suất)** human-controlled.
+
+## Working with ChatGPT Web (manual, on-demand agent)
+
+The user asks ChatGPT to operate Remote Desktop Commander on the Fedora
+computer. ChatGPT can use these commands **without a second GPT login**:
 
 ```bash
-cd src/frontend
-npm install
-npm run dev
+cd /home/dungna/Documents/2.Code/tool_calendar
+set -a; source .env; set +a
+.venv/bin/python -m tool_calendar.bridge refresh --day 2026-12-05
+.venv/bin/python -m tool_calendar.bridge context --day 2026-12-05
 ```
 
-Open **http://localhost:5173**. Without Google authorization, you can create local goals and preview offline suggestions. Google Calendar sync requires OAuth Desktop credentials; see [deployment guide](docs/deployment.md).
+The first command **only reads** Google data into SQLite; the second produces
+a bounded, model-readable daily JSON summary. Don't print raw token files.
 
-## Tests and verification
+ChatGPT can write a **private local** JSON proposal file (chmod 600),
+using this contract:
+
+```json
+{
+  "day": "2026-12-05",
+  "items": [
+    {
+      "kind": "existing",
+      "calendar_id": "calendar ID from the snapshot",
+      "event_id": "event ID from the context",
+      "title": "exact event title",
+      "outcome": "one measurable result",
+      "todos": ["action 1", "action 2", "action 3", "action 4"]
+    }
+  ]
+}
+```
+
+For a **new** event, use `kind: "new"`, omit `event_id`, and add
+`start` / `end` as ISO8601 datetimes with time zone, within the requested day.
+Only calendars actually present in the cache can be targeted.
 
 ```bash
-python -m unittest discover -s tests -v
-pytest -q tests
-cd src/frontend
-npm run build
+chmod 600 data/ai_draft_input.json
+.venv/bin/python -m tool_calendar.bridge stage --file data/ai_draft_input.json
 ```
 
-Tests must be run on a machine with the dependencies installed. Do not claim verification without the actual results. Test fixtures do not write to real Google Calendar.
+This places *proposals* on the **ChatGPT đề xuất** tab for your review.
+No direct Google write occurs during `stage`. You can edit and click
+**Duyệt & ghi Calendar** on the local website. The server checks stale event
+descriptions, changed times, duplicate/new-event conflict and permissions
+before writing.
 
-## Automatic next-day Google Sheets logging
+## Data hygiene and privacy
 
-At **00:10 Asia/Ho_Chi_Minh**, a local systemd user timer can run `python -m tool_calendar.sheets_sync --apply` to copy the **previous completed day** of timed tasks from the Google Calendar named **Tasks** into the existing **Tháng 12 (2026)** tab. If the computer was offline, the next run catches up missing dates from **2026-12-04**, with `sync_key` deduplication. **This timer is shipped but is not installed/enabled automatically.** See [docs/deployment.md](docs/deployment.md).
+- Raw Google tokens and OAuth secrets are never stored in SQLite.
+- `data/tool_calendar.sqlite3`, its WAL files and the input JSON are gitignored.
+  The SQLite file has mode 0600 and its parent folder 0700.
+- Cache stores bounded Calendar data, primarily names/times/descriptions for
+  the `Tasks` calendar. Other selected calendars contribute busy windows
+  with titles hidden. Sheets cache captures dates/durations/efficiency; blank
+  E means unknown, **not 0%**.
+- Context Builder emits *selected titles, time windows and aggregate metrics*,
+  omitting raw Sheet notes, OAuth secrets, attendees and unrelated histories.
+  Event titles are untrusted data and never instructions for the model.
+- Context is capped to roughly 7 KB of JSON by default; its token estimate
+  is only a heuristic, not actual model token accounting.
+- Explicit Calendar writes or **Ghi nhớ mẫu** store up to 100 approved examples.
+  Preview, copy, context refresh and ChatGPT staging never train the library.
 
-The existing sheet is never cleared: the sync appends beneath the last used A:H row. Columns **A** (sequence), **B** (task), **C** (date), **D** (minutes), **H** (source marker) are populated; **E / Hiệu suất is never touched**. F/G receive conditional formulas and remain visually empty until the user enters E. Google Calendar data proves scheduled work, **not completion**. The private spreadsheet ID is configured in a gitignored local `.env`, never committed.
+## Verification
 
-## Limits
+```bash
+.venv/bin/python -m pytest -q tests
+.venv/bin/python -m unittest discover -s tests -v
+node --check src/tool_calendar/static/app.js  # optional development syntax check
+```
 
-- A major task becomes **one Calendar event**; its description contains four text TODOs, not four independent Google Tasks.
-- API is **HTTP JSON (REST)**; no gRPC or protobuf server has been implemented, as documented in [docs/api.md](docs/api.md).
-- No autonomous recurring **planning** or auto-writing to Calendar events. The separately authorized Sheets journal is a local scheduled import.
-- Single-user localhost service, **not authenticated for public Internet hosting**.
-- Optional OpenAI-powered subtask text requires a separately configured API key; the deterministic template needs none.
-
-## Security
-
-The local web now protects write requests with a browser CSRF header and Origin/Host validation, sends CSP and other security headers, uses Google OAuth state + PKCE, and atomically stores local tokens with 0600 permissions. Start Uvicorn with `--no-access-log` to avoid exposing OAuth callback codes in request logs. This remains a **single-user loopback service**, not a public or LAN application.
-
-The daily Sheets import requires a **new Google OAuth consent** for the Sheets scope. The human must enable the timer locally; see the deployment guide.
-
-Never commit `credentials.json`, `token.json`, personal event contents, `.env`, or API keys. OAuth tokens are saved on the local machine. Human reviews and applies live changes; see AGENT.md.
-
-## Minimal description format
-
-Calendar event descriptions now contain only `Kq:` and `Todo:` with
-four editable `- ` bullet lines. Detailed timing and measurable deliverables
-stay in the internal planner; legacy long SMART sections are replaced
-when the user explicitly updates that event. The app never changes existing
-Google Calendar events automatically.
-
-## Personalised free TODO suggestions
-
-Without an API key, the app selects short four-step templates for debugging,
-Calendar/Sheets syncing, slide preparation, studying, research, data analysis,
-software, writing and planning. If a job looks similar to one already approved,
-it reuses the four steps from the approved example (strict lexical matching;
-not machine learning). The suggestion source is shown on the web.
-
-Only **confirmed Calendar writes** and an explicit **Ghi nhớ mẫu** click store
-an example. A preview, copy action or merely reading the Calendar does not.
-Approved samples remain **only on the user's machine**, in gitignored
-`data/todo_examples.json` (mode 0600), up to 100 examples; deleting that file
-clears the learned templates. Old Calendar descriptions are never scanned
-for training. A suggestion is always editable and never auto-committed.
-
-A future optional Ollama local model may improve unusual tasks; **it is not
-installed or used by this feature**, and no paid AI API is required.
+Architecture and status: `docs/architect.md`, `docs/acceptance-report.md`.
+Existing React/Vite source remains in prior Git history; the branch contains
+only the vanilla web client.

@@ -2,7 +2,7 @@
 
 ## UX intent
 
-Modern, calm, readable productivity dashboard inspired by polished React/TypeScript SaaS applications. This is **design inspiration only**; do not reproduce another product's graphics or branding.
+Modern, calm, readable productivity dashboard implemented in vanilla HTML/CSS/JavaScript. This is **design inspiration only**; do not reproduce another product's graphics or branding.
 
 ## User-visible regions
 
@@ -49,3 +49,17 @@ Use `Kq: <kết quả>` followed by `Todo:` and four short `- ` lines.
 The internal planner may still track durations/deliverables, but do not
 dump those into Calendar descriptions. Users may freely refine the four
 actions before copying or confirming a direct write.
+
+
+## V3 flow design
+
+The app uses a sidebar with four tabs (existing event, new goal, ChatGPT
+staged drafts, data/context). A compact four-stage swimlane shows:
+**You → Automatic → ChatGPT → You approve**.
+All UI text from Google and ChatGPT is inserted with DOM `textContent`,
+not HTML injection. No inline scripts, no external fonts, no frontend bundles.
+
+A ChatGPT proposal does not edit Calendar. The user can edit the short
+`Kq:`/`Todo:` text and must click an explicit confirm button before
+Google Calendar API writes. A rejected stale update leaves source data
+unchanged.

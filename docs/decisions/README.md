@@ -1,16 +1,13 @@
 # Architecture Decision Records
 
-This directory is deliberately named `docs/decisions/` (plural) to match the mandatory reading order in AGENT.md. Files are Markdown-only and explain **WHY** a decision was made.
-
-- [0001 — React + FastAPI](0001-react-fastapi.md)
-- [0002 — Calendar description TODOs](0002-calendar-description-todos.md)
+- [0001 — React + FastAPI (superseded for V3)](0001-react-fastapi.md)
+- [0002 — Calendar description Todo](0002-calendar-description-todos.md)
 - [0003 — Local-first REST](0003-local-first-rest.md)
-- [0004 — Next-day Calendar → Sheets journal](0004-calendar-sheets-journal.md)
+- [0004 — Next-day Google Sheet journal](0004-calendar-sheets-journal.md)
+- [0006 — Loopback security](0006-loopback-security.md)
+- [0007 — Concise Kq/Todo format](0007-short-calendar-todos.md)
+- [0008 — Local personalised suggestions](0008-local-personalized-todos.md)
+- [0010 — ChatGPT Web + SQLite + vanilla frontend](0010-chatgpt-web-sqlite-vanilla.md)
 
-Use the format **Status / Context / Decision / Consequences** for any new ADR. Preserve prior decisions even if superseded; add a new record referencing the old one.
-
-- [0006](0006-loopback-security.md): Loopback web security, CSRF, OAuth PKCE and private token writes.
-
-- [0007](0007-short-calendar-todos.md): Minimal Kq/Todo descriptions; legacy migration.
-
-- [0008](0008-local-personalized-todos.md): Free task-type rules and explicitly approved private examples.
+Previous ADRs preserve historical design decisions. ADR 0010 supersedes
+React/Vite as a runtime dependency; Python FastAPI remains.
