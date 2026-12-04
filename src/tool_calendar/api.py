@@ -219,7 +219,11 @@ def auth_callback(request: Request) -> RedirectResponse:
         ),
     )
     try:
-        flow.fetch_token(authorization_response=str(request.url))
+        # oauthlib rejects HTTP callback URLs, even for localhost; Google
+        # InstalledAppFlow uses the same HTTPS-for-parsing workaround.
+        # The actual redirect URI and browser callback remain HTTP loopback.
+        authorization_response = str(request.url.replace(scheme="https"))
+        flow.fetch_token(authorization_response=authorization_response)
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Google OAuth chưa được xác nhận.") from exc
 
