@@ -65,6 +65,17 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(merged, "Ghi chú riêng\n\n" + changed)
         self.assertEqual(merge_description(merged, changed), merged)
 
+    def test_reediting_legacy_todos_preserves_notes_before_and_after(self):
+        short = todo_description(proposal_for(self.goal, self.start))
+        original = "Ghi chú trước\n\n" + BEGIN + "\nlegacy todo\n" + END + "\n\nTài liệu sau"
+        migrated = merge_description(original, short)
+        revised = short.replace("- Chốt nội dung và đầu ra cần làm", "- Chốt yêu cầu")
+        updated = merge_description(migrated, revised)
+        self.assertIn("Ghi chú trước", updated)
+        self.assertIn("Tài liệu sau", updated)
+        self.assertEqual(updated.count("Kq:"), 1)
+        self.assertIn("- Chốt yêu cầu", updated)
+
     def test_unrelated_notes_not_deleted_when_adding_todos(self):
         short = todo_description(proposal_for(self.goal, self.start))
         self.assertEqual(merge_description("Ghi chú cá nhân", short),
