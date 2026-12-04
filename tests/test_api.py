@@ -170,7 +170,8 @@ def test_preview_never_learns_without_approval():
     from tool_calendar.core import Goal
     with tempfile.TemporaryDirectory() as folder:
         memory = Path(folder) / "approved.json"
-        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}), (
+        with (
+            patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}),
             patch("tool_calendar.api.load_goals", return_value=[
                 Goal("demo", "Viết code Python", "API chạy được", 60)
             ]),
@@ -191,7 +192,8 @@ def test_successful_calendar_patch_remembers_and_failed_patch_does_not():
             "calendar_id": "fake", "event_id": "fake-event",
             "expected_description": "Lưu ý", "block": desc,
         }
-        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}), (
+        with (
+            patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}),
             patch("tool_calendar.api.connected_service", return_value=object()),
             patch("tool_calendar.api.enrich_existing_event",
                   return_value={"summary": "Viết code Python", "htmlLink": "https://example.invalid/event"}),
@@ -201,7 +203,8 @@ def test_successful_calendar_patch_remembers_and_failed_patch_does_not():
             assert result.json()["learned"] is True
             assert memory.exists()
         memory.unlink()
-        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}), (
+        with (
+            patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}),
             patch("tool_calendar.api.connected_service", return_value=object()),
             patch("tool_calendar.api.enrich_existing_event", side_effect=ValueError("stale")),
         ):
@@ -215,7 +218,8 @@ def test_successful_new_calendar_event_remembers():
     with tempfile.TemporaryDirectory() as folder:
         memory = Path(folder) / "approved.json"
         desc = "Kq: API hoạt động\nTodo:\n- Thiết kế\n- Viết code\n- Viết test\n- Chạy thử"
-        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}), (
+        with (
+            patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}),
             patch("tool_calendar.api.connected_service", return_value=object()),
             patch("tool_calendar.api.load_goals", return_value=[
                 Goal("demo", "Viết code Python API", "API hoạt động", 60)
