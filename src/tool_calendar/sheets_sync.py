@@ -18,6 +18,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 
 from .core import TIME_ZONE
+from .private_files import write_private_text
 from .google_calendar import CONFIG_DIR, SCOPES, get_service, list_calendars, list_events
 
 SPREADSHEET_ID = os.getenv("TOOL_CALENDAR_SPREADSHEET_ID", "")
@@ -195,11 +196,7 @@ def read_last_synced(path: Path) -> date | None:
 
 
 def write_last_synced(path: Path, day: date) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps({"last_synced_date": day.isoformat()}) + "\n", encoding="utf-8")
-    os.chmod(temporary, 0o600)
-    temporary.replace(path)
+    write_private_text(path, json.dumps({"last_synced_date": day.isoformat()}) + "\n")
 
 
 def dates_to_sync(last_synced: date | None, until: date,

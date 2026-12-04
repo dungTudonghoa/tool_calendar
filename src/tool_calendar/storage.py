@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .core import Goal
+from .private_files import write_private_text
 
 DEFAULT_PATH = Path(os.environ.get("TOOL_CALENDAR_DATA", "data/goals.json"))
 
@@ -21,11 +22,7 @@ def load_goals(path: Path = DEFAULT_PATH) -> list[Goal]:
 
 
 def save_goals(goals: list[Goal], path: Path = DEFAULT_PATH) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps([g.to_dict() for g in goals], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.chmod(tmp, 0o600)
-    tmp.replace(path)
+    write_private_text(path, json.dumps([g.to_dict() for g in goals], ensure_ascii=False, indent=2) + "\n")
 
 
 def new_goal(title: str, outcome: str, minutes: int, priority: int, deadline: str = "") -> Goal:

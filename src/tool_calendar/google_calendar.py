@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .core import BEGIN, END, Proposal, merge_description, todo_description, TIME_ZONE
+from .private_files import write_private_text
 
 SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
@@ -39,9 +40,7 @@ def get_service(interactive: bool = False) -> Any:
             )
         flow = InstalledAppFlow.from_client_secrets_file(str(client_file), SCOPES)
         credentials = flow.run_local_server(port=0, access_type="offline", prompt="consent")
-    token_file.parent.mkdir(parents=True, exist_ok=True)
-    token_file.write_text(credentials.to_json(), encoding="utf-8")
-    os.chmod(token_file, 0o600)
+    write_private_text(token_file, credentials.to_json())
     return build("calendar", "v3", credentials=credentials, cache_discovery=False)
 
 

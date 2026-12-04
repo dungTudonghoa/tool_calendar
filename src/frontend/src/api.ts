@@ -85,7 +85,10 @@ export type EnrichPreview = {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
+    cache: 'no-store',
     headers: {
+      ...(options.method && options.method !== 'GET'
+        ? { 'X-Tool-Calendar-Request': '1' } : {}),
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers || {}),
     },

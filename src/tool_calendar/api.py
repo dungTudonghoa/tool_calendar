@@ -19,6 +19,10 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from .private_files import write_private_text
+from .security import security_headers
 
 from .ai import suggest_four_steps
 from .core import (
@@ -36,9 +40,13 @@ app = FastAPI(title="Tool Calendar", version="0.2.0")
 app.add_middleware(
     SessionMiddleware,
     secret_key=os.environ.get("SESSION_SECRET") or secrets.token_urlsafe(32),
-    same_site="lax",
-    https_only=False,  # Loopback development uses http
+    same_site="lax", session_cookie="tool_calendar_session",
+    https_only=False,  # Loopback HTTP only; do not expose this service publicly.
 )
+app.middleware("http")(security_headers)
+app.add_middleware(TrustedHostMiddleware,
+                   allowed_hosts=["localhost", "127.0.0.1", "testserver"],
+                   www_redirect=False)
 
 
 class GoalCreate(BaseModel):
@@ -178,12 +186,14 @@ def auth_connect(request: Request) -> RedirectResponse:
         "GOOGLE_REDIRECT_URI", "http://127.0.0.1:8000/api/auth/callback"
     )
     flow = Flow.from_client_secrets_file(
-        str(credentials_path), scopes=SCOPES, redirect_uri=redirect_uri
+        str(credentials_path), scopes=SCOPES, redirect_uri=redirect_uri,
+        autogenerate_code_verifier=True,
     )
     url, state = flow.authorization_url(
         access_type="offline", prompt="consent", include_granted_scopes="true"
     )
     request.session["google_oauth_state"] = state
+    request.session["google_code_verifier"] = flow.code_verifier
     return RedirectResponse(url)
 
 
@@ -193,7 +203,8 @@ def auth_callback(request: Request) -> RedirectResponse:
     from google_auth_oauthlib.flow import Flow
 
     oauth_state = request.session.pop("google_oauth_state", None)
-    if not oauth_state or not secrets.compare_digest(
+    code_verifier = request.session.pop("google_code_verifier", None)
+    if not code_verifier or not oauth_state or not secrets.compare_digest(
         oauth_state, str(request.query_params.get("state") or "")
     ):
         raise HTTPException(status_code=400, detail="OAuth state không hợp lệ.")
@@ -202,6 +213,7 @@ def auth_callback(request: Request) -> RedirectResponse:
     ).expanduser()
     flow = Flow.from_client_secrets_file(
         str(credentials_path), scopes=SCOPES, state=oauth_state,
+        code_verifier=code_verifier,
         redirect_uri=os.getenv(
             "GOOGLE_REDIRECT_URI", "http://127.0.0.1:8000/api/auth/callback"
         ),
@@ -214,9 +226,7 @@ def auth_callback(request: Request) -> RedirectResponse:
     token_file = Path(os.environ.get(
         "GOOGLE_TOKEN_PATH", CONFIG_DIR / "token.json"
     )).expanduser()
-    token_file.parent.mkdir(parents=True, exist_ok=True)
-    token_file.write_text(flow.credentials.to_json(), encoding="utf-8")
-    os.chmod(token_file, 0o600)
+    write_private_text(token_file, flow.credentials.to_json())
     return RedirectResponse(os.environ.get(
         "FRONTEND_ORIGIN", "http://localhost:5173"
     ))
