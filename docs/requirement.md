@@ -20,6 +20,8 @@ Users store major tasks across Google Calendar but lack a consistent daily metho
 | R-08 | Duplicate protection | Do not insert a duplicate goal marker into a Calendar already containing the goal |
 | R-09 | Optional AI | AI generates four specialized steps only when explicitly enabled and an API key exists |
 | R-10 | Local-first UI | React web interface with Python service, no Streamlit dependency |
+| R-11 | Daily month journal | At 00:10 next day, log prior day's timed Calendar events to existing December tab; E never written |
+| R-12 | Recovery and deduplication | Replay missed days safely, skip existing event/day sync keys without disturbing old rows |
 
 ## Non-functional requirements
 
@@ -35,7 +37,7 @@ Users store major tasks across Google Calendar but lack a consistent daily metho
 
 - Google Tasks API synchronization or interactive Google Tasks checkmarks.
 - Multi-user accounts, SaaS deployment or public hosting.
-- Automatic recurring background scheduling.
+- Automatic recurring **planning** and Google Calendar event creation; the separately authorized Sheets journal uses an explicit local timer.
 - gRPC/protobuf implementation without a separate product decision.
 - Event deletion, moving, rescheduling or editing unrelated event fields.
 

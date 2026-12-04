@@ -79,3 +79,60 @@ When `src/frontend/dist` exists, FastAPI can serve the built static frontend at 
 2. Human copies redacted stack trace, error log or dmesg output when relevant.
 3. AI identifies likely cause and prepares a minimally scoped patch.
 4. Human validates changes locally and approves deployment.
+
+## Install automatic December journal (human action required)
+
+This is a **separate scheduled Sheets write**, not an automatic creation of Google Calendar events. The task is delivered in the repo but will **not run until installed locally**.
+
+1. Export the private spreadsheet ID into a gitignored `.env` file in the repository root:
+
+```bash
+cp .env.example .env
+# Edit .env to set TOOL_CALENDAR_SPREADSHEET_ID=<private value from your Google Sheets URL>
+# Keep your private ID out of README and public commits.
+```
+
+2. To run the backend/CLI in the shell, load the variables from `.env` (POSIX):
+
+```bash
+set -a
+source .env
+set +a
+```
+
+3. The same OAuth token must have **Google Sheets** permission. Reconnect through the React UI (Google consent screen) after installing the feature so the expanded scope is granted. The credential file must be local and excluded from Git.
+
+4. Preview an earlier completed day without modifying the spreadsheet:
+
+```bash
+python -m tool_calendar.sheets_sync --date 2026-12-04
+```
+
+5. To explicitly backfill a verified day, run:
+
+```bash
+python -m tool_calendar.sheets_sync --date 2026-12-04 --apply
+```
+
+6. Install the service/timer with the actual **absolute** path to the repository. `__PROJECT_DIR__` is a template placeholder, not a valid runtime path:
+
+```bash
+mkdir -p ~/.config/systemd/user
+PROJECT_DIR="$(pwd)"
+sed "s|__PROJECT_DIR__|${PROJECT_DIR}|g" deploy/tool-calendar-sheets-sync.service > ~/.config/systemd/user/tool-calendar-sheets-sync.service
+cp deploy/tool-calendar-sheets-sync.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now tool-calendar-sheets-sync.timer
+systemctl --user list-timers tool-calendar-sheets-sync.timer
+```
+
+The timer is set to **00:10 `Asia/Ho_Chi_Minh` daily** and invokes `python -m tool_calendar.sheets_sync --apply`. It logs yesterday and any missing days beginning **2026-12-04** until **2026-12-31**. If the timer was installed late, it will catch up; event rows already tagged `sync_key` are ignored. On headless machines, a user systemd manager may require linger; this must be verified by the human on the target machine.
+
+7. If debugging on Fedora/Linux, obtain real system logs:
+
+```bash
+systemctl --user status tool-calendar-sheets-sync.timer
+journalctl --user -u tool-calendar-sheets-sync.service -n 100 --no-pager
+```
+
+**Do not accidentally run `--apply` while merely testing configuration.** The Sheet contains pre-existing dated data and formulas; the sync is append-only under used A:H rows. No extra monthly tabs are created. If OAuth or sheet access fails, report sanitized logs; the human verifies and retries.

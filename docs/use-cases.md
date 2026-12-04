@@ -58,3 +58,17 @@
 - No Google Tasks or bidirectional checkbox synchronization.
 - No manual editing of other people's event metadata.
 - Real-machine execution/debugging and final verification are human responsibilities.
+
+## UC-06 — Next morning, log yesterday's calendar into Sheets
+
+**Actor:** local systemd timer authorized by the human. **Preconditions:** Google OAuth Calendar + Sheets scopes, configured private spreadsheet ID, user-installed timer; local clock follows IANA timezone conversion.
+
+1. At 00:10 `Asia/Ho_Chi_Minh`, the local service runs the sync CLI with `--apply`.
+2. CLI selects completed dates from **2026-12-04** through yesterday, excluding dates already checkpointed.
+3. Read timed Google Calendar events from the calendar named `Tasks` (or manually configured source IDs).
+4. Deduplicate each event/day using `sync_key` already present in column H.
+5. Append new rows after existing A:H content, filling A–D and H; add conditional F/G formulas.
+6. Do **not** write E / `Hiệu suất`. No completion status is inferred from scheduling.
+7. Save the last synced date only after successful Google Sheets API acknowledgment.
+
+**Alternatives:** OAuth missing => fail without writing; no Tasks calendar => require a configured `--calendar-id`; service offline => `Persistent=true` timer triggers once when machine returns and CLI replays missed days; events with no explicit start/end clock times are ignored; future months require separate approval and sheet mapping.

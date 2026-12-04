@@ -38,3 +38,7 @@ Each step receives a deadline and allocated duration. AI is an optional variatio
 ## Design rationale
 
 A predictable, deterministic template remains useful offline and without per-token costs. The AI mode is user-initiated to prevent surprise billing and unnecessary disclosure. A one-card-per-goal layout keeps four TODOs visibly grouped under their parent outcome.
+
+## December Google Sheets journal policy
+
+Google Calendar event duration is not the same as completed effort. The importer logs scheduled event name/date/minutes at the start of the following day; it **does not estimate Hiệu suất**. User-entered E drives F/G calculations only afterward. Preserve existing rows and notes. The importer is intentionally separate from the visual dashboard so it can run through a human-installed local systemd timer.

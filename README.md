@@ -84,14 +84,22 @@ npm run build
 
 Tests must be run on a machine with the dependencies installed. Do not claim verification without the actual results. Test fixtures do not write to real Google Calendar.
 
+## Automatic next-day Google Sheets logging
+
+At **00:10 Asia/Ho_Chi_Minh**, a local systemd user timer can run `python -m tool_calendar.sheets_sync --apply` to copy the **previous completed day** of timed tasks from the Google Calendar named **Tasks** into the existing **Tháng 12 (2026)** tab. If the computer was offline, the next run catches up missing dates from **2026-12-04**, with `sync_key` deduplication. **This timer is shipped but is not installed/enabled automatically.** See [docs/deployment.md](docs/deployment.md).
+
+The existing sheet is never cleared: the sync appends beneath the last used A:H row. Columns **A** (sequence), **B** (task), **C** (date), **D** (minutes), **H** (source marker) are populated; **E / Hiệu suất is never touched**. F/G receive conditional formulas and remain visually empty until the user enters E. Google Calendar data proves scheduled work, **not completion**. The private spreadsheet ID is configured in a gitignored local `.env`, never committed.
+
 ## Limits
 
 - A major task becomes **one Calendar event**; its description contains four text TODOs, not four independent Google Tasks.
 - API is **HTTP JSON (REST)**; no gRPC or protobuf server has been implemented, as documented in [docs/api.md](docs/api.md).
-- No autonomous recurring planning or auto-writing to calendars in this MVP.
+- No autonomous recurring **planning** or auto-writing to Calendar events. The separately authorized Sheets journal is a local scheduled import.
 - Single-user localhost service, **not authenticated for public Internet hosting**.
 - Optional OpenAI-powered subtask text requires a separately configured API key; the deterministic template needs none.
 
 ## Security
+
+The daily Sheets import requires a **new Google OAuth consent** for the Sheets scope. The human must enable the timer locally; see the deployment guide.
 
 Never commit `credentials.json`, `token.json`, personal event contents, `.env`, or API keys. OAuth tokens are saved on the local machine. Human reviews and applies live changes; see AGENT.md.

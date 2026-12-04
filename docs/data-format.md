@@ -105,3 +105,20 @@ A text `[ ]` is **not** a Google Tasks item. In an existing event, only `descrip
 - A timed event uses `start.dateTime` and `end.dateTime`; all-day event uses exclusive `end.date`.
 - Cancelled and `transparency: transparent` events do not block.
 - Overlapping intervals are merged and excluded when recommending slots.
+
+## December 2026 journal format (Google Sheets)
+
+Target: existing tab `Tháng 12 (2026)` identified by gid `1646448437`; private spreadsheet ID is **local configuration** (`TOOL_CALENDAR_SPREADSHEET_ID`). The importer reads all currently populated cells in `A:H` and starts writing immediately below the last used row.
+
+| Column | Value from Calendar | Write rule |
+| --- | --- | --- |
+| A — Thứ tự | New row sequence within each sync batch | New rows only |
+| B — Tên công việc | Calendar event summary | New rows only |
+| C — Ngày thực hiện | Local date in `Asia/Ho_Chi_Minh` | Date serial + date format |
+| D — Thời gian dự kiến (minutes) | Duration of event overlapping that day | New rows only |
+| E — Hiệu suất | **Human-assessed; not known from Calendar** | **Never write** |
+| F — Nhận được | `=IF(Erow="","",Drow*Erow)` | Remains empty until E filled |
+| G — Mất đi | `=IF(Erow="","",Drow-Frow)` | Remains empty until E filled |
+| H — Ghi chú | `Nguồn: Google Calendar; chưa xác minh hoàn thành; sync_key=<hash>` | New rows only |
+
+`sync_key` is SHA-256 truncated to 24 hex characters of `(calendar_id|event_id|YYYY-MM-DD)`. It is scanned before each write; retrying the same day cannot append the same key again. Existing sheet rows, formulas, manual notes and pre-entered efficiency are not altered. Events crossing midnight are prorated into minutes falling within each local calendar day; all-day events without an explicit time are skipped.

@@ -13,6 +13,9 @@ flowchart LR
     API --> O[Google OAuth client]
     O -->|Calendar API| G[Google Calendar]
     API -->|opt-in only| AI[OpenAI API]
+    TIMER[systemd user timer] --> SYNC[Sheets journal CLI]
+    SYNC -->|read timed Tasks| G
+    SYNC -->|append A-D and F-H| SHEET[Tháng 12 (2026) Google Sheet]
     D --> API
 ```
 
@@ -70,6 +73,10 @@ sequenceDiagram
     API->>Google: Patch description only
     Google-->>UI: Updated event URL via API
 ```
+
+## Next-day journal
+
+The `src/tool_calendar/sheets_sync.py` CLI is a separate write path from the interactive React UI. It is activated only when the human installs `deploy/tool-calendar-sheets-sync.timer` and the companion service. The timer closes the previous local day at 00:10, extracts timed Google Calendar events and appends them to the December 2026 sheet. Day-state and row-level stable keys avoid duplicates; column E remains untouched. There is no inferred task completion.
 
 ## Constraints
 

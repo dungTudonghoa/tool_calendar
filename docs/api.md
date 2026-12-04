@@ -137,3 +137,7 @@ Response 200: `{"updated":true,"url":"..."}`. Server rejects stale description.
 - **Protobuf:** no `.proto` definitions; adding one now would duplicate a REST contract without a consumer.
 - **Interfaces:** concrete typed Pydantic input models (`GoalCreate`, `PlanInput`, `EventCreate`, `EnrichPreview`, `EnrichApply`) in `src/tool_calendar/api.py`; TypeScript type definitions in `src/frontend/src/api.ts`.
 - Any future migration to gRPC requires an approved ADR specifying services, messages, error mapping, auth and deployment.
+
+## Non-HTTP integration: scheduled Google Sheets journal
+
+There is **no REST endpoint** for daily sync. The installed local command is `python -m tool_calendar.sheets_sync [--date YYYY-MM-DD] [--calendar-id ID] [--apply]`. Without `--apply`, it reports the planned append without modifying the workbook. It reads timed events with Calendar API v3 and makes one Google Sheets v4 `batchUpdate` per day containing A–D, F–H writes and C date formatting. The existing `Hiệu suất` E column is never sent in a write range. The source calendar defaults to an unambiguous calendar named `Tasks`. The private target sheet ID is read from local `TOOL_CALENDAR_SPREADSHEET_ID` and the known gid from `TOOL_CALENDAR_SHEET_GID` (default `1646448437`).
