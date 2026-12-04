@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tool-calendar"
-version = "0.4.0"
+version = "0.4.1"
 description = "Local HTML/CSS/JS planner with FastAPI, SQLite and Google Calendar"
 requires-python = ">=3.11"
 dependencies = [

@@ -1,7 +1,6 @@
 // Plain browser ES module. No npm, React, Vite or AI API credentials.
 const $ = (id) => document.getElementById(id);
-const state = { connected: false, calendars: [], goals: [], events: [],
-  event: null, eventPreview: null, plan: null, drafts: [], context: null };
+const state = { connected: false, feedbackEvents: [], drafts: [], context: null };
 const dayInput = $('day-input');
 
 function isoToday() {
@@ -57,7 +56,7 @@ function tab(name) {
   document.querySelectorAll('[data-tab]').forEach(button =>
     button.classList.toggle('active', button.dataset.tab === name));
 }
-const tabs = new Set(['existing', 'planning', 'chatgpt', 'data', 'learning']);
+const tabs = new Set(['chatgpt', 'data', 'learning']);
 document.querySelectorAll('[data-tab]').forEach(btn =>
   btn.addEventListener('click', () => {
     window.location.hash = btn.dataset.tab;
@@ -67,189 +66,20 @@ window.addEventListener('hashchange', () => {
   const name = window.location.hash.slice(1);
   if (tabs.has(name)) tab(name);
 });
-if (tabs.has(window.location.hash.slice(1))) tab(window.location.hash.slice(1));
+if (!tabs.has(window.location.hash.slice(1))) window.location.hash = 'chatgpt';
+tab(window.location.hash.slice(1));
 
-function selectedCalendar() { return $('calendar-select').value; }
-function renderCalendars() {
-  const box = $('calendar-select');
-  const prev = box.value;
-  clear(box);
-  for (const c of state.calendars.filter(c => c.writable)) {
-    const opt = n('option', '', c.name);
-    opt.value = c.id;
-    box.append(opt);
-  }
-  const preferred = state.calendars.find(c => c.writable && c.name.toLowerCase() === 'tasks');
-  const valid = [...box.options].some(opt => opt.value === prev);
-  box.value = valid ? prev : (preferred?.id || box.options[0]?.value || '');
-}
-function renderEvents() {
-  renderFeedbackChoices();
-  const box = $('event-list'); clear(box);
-  const rows = state.events.filter(e => !e.all_day && e.start && e.end)
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-  if (!rows.length) { box.append(paragraph('Chưa có sự kiện có giờ trong ngày này.')); return; }
-  for (const event of rows) {
-    const b = n('button', 'event-item' + (state.event?.id === event.id ? ' active' : ''));
-    b.type = 'button';
-    b.append(n('span', 'event-time', localTime(event.start) + '–' + localTime(event.end)));
-    b.append(n('strong', '', event.summary));
-    b.addEventListener('click', () => selectEvent(event));
-    box.append(b);
-  }
-}
-function selectEvent(event) {
-  state.event = event;
-  state.eventPreview = null;
-  $('event-selected').textContent = event.summary;
-  $('event-outcome').value = event.summary.replace(/^\[SMART\]\s*/i, '');
-  $('event-review').hidden = true;
-  renderEvents();
-}
-async function loadEvents() {
-  if (!state.connected || !selectedCalendar()) {
-    state.events = []; state.event = null; renderEvents(); return;
-  }
-  const result = await request('/api/calendar/events?calendar_id=' +
-    enc(selectedCalendar()) + '&day=' + enc(dayInput.value));
-  state.events = result.items || [];
-  const previous = state.events.find(e => e.id === state.event?.id);
-  state.event = previous || null;
-  renderEvents();
-  if (previous) selectEvent(previous);
-  else {
-    $('event-selected').textContent = 'Chọn một sự kiện ở cột bên trái';
-    $('event-review').hidden = true;
-  }
-}
-async function previewEvent() {
-  if (!state.event) throw new Error('Hãy chọn một sự kiện trước.');
-  const outcome = $('event-outcome').value.trim();
-  if (!outcome) throw new Error('Hãy nhập Kq cần đạt.');
-  const preview = await post('/api/calendar/enrich-preview', {
-    calendar_id: selectedCalendar(), event_id: state.event.id,
-    outcome, use_ai: false,
-  });
-  state.eventPreview = preview;
-  $('event-draft').value = preview.block;
-  $('event-suggestion-source').textContent =
-    'Nguồn gợi ý: ' + (preview.suggestion_source || 'Mẫu theo loại việc');
-  $('event-review').hidden = false;
-}
-function confirmWrite(message) { return window.confirm(message); }
-async function rememberEvent() {
-  if (!state.eventPreview || !state.event) return;
-  await post('/api/suggestions/remember', { title: state.event.summary,
-    description: $('event-draft').value });
-  alertUser('Đã ghi nhớ mẫu riêng trên máy. Google Calendar chưa thay đổi.');
-}
-async function applyEvent() {
-  if (!state.eventPreview || !state.event) return;
-  if (!confirmWrite('Xác nhận cập nhật mô tả sự kiện trên Google Calendar?')) return;
-  const r = await post('/api/calendar/enrich', {
-    calendar_id: selectedCalendar(), event_id: state.event.id,
-    expected_description: state.eventPreview.expected_description,
-    block: $('event-draft').value });
-  alertUser('Đã ghi nội dung vào Calendar thành công.');
-  $('event-review').hidden = true;
-  state.eventPreview = null;
-  await loadEvents();
-}
 async function copyText(text) {
   if (!navigator.clipboard?.writeText) throw new Error('Trình duyệt chưa hỗ trợ copy tự động.');
   await navigator.clipboard.writeText(text);
   alertUser('Đã sao chép nội dung.');
 }
 
-function renderGoals() {
-  const box = $('goal-list'); clear(box);
-  if (!state.goals.length) { box.append(paragraph('Chưa có mục tiêu cục bộ.')); return; }
-  for (const goal of state.goals) {
-    const row = n('div', 'goal-item');
-    const left = n('div');
-    left.append(n('strong', '', goal.title));
-    left.append(n('small', '', goal.estimated_minutes + ' phút · Ưu tiên ' + goal.priority));
-    const remove = n('button', '', 'Xóa');
-    remove.type = 'button';
-    remove.addEventListener('click', () => run(async () => {
-      if (!confirmWrite('Xóa mục tiêu cục bộ? Sự kiện Google Calendar không bị xóa.')) return;
-      await request('/api/goals/' + enc(goal.id), 'DELETE');
-      await loadGoals();
-    }));
-    row.append(left, remove); box.append(row);
-  }
-}
-async function loadGoals() {
-  state.goals = (await request('/api/goals')).items;
-  renderGoals();
-}
-async function addGoal(ev) {
-  ev.preventDefault();
-  const goal = await post('/api/goals', {
-    title: $('goal-title').value.trim(), outcome: $('goal-outcome').value.trim(),
-    estimated_minutes: +$('goal-minutes').value, priority: +$('goal-priority').value });
-  $('goal-form').reset();
-  await loadGoals();
-  alertUser('Đã thêm mục tiêu: ' + goal.title);
-}
-function proposalCard(item) {
-  const card = n('div', 'plan-card');
-  card.append(n('h4', '', item.goal.title));
-  card.append(paragraph(localTime(item.start) + '–' + localTime(item.end) +
-    ' · ' + (item.suggestion_source || 'Mẫu tự động')));
-  const edit = n('textarea');
-  edit.value = item.description;
-  edit.setAttribute('aria-label', 'Chỉnh 4 Todo cho ' + item.goal.title);
-  const actions = n('div', 'actions');
-  const copy = n('button', 'button subtle', 'Sao chép');
-  copy.addEventListener('click', () => run(() => copyText(edit.value)));
-  const remember = n('button', 'button subtle', 'Ghi nhớ mẫu');
-  remember.addEventListener('click', () => run(async () => {
-    await post('/api/suggestions/remember', {
-      title: item.goal.title, description: edit.value });
-    alertUser('Đã ghi nhớ mẫu, chưa ghi Google Calendar.');
-  }));
-  const save = n('button', 'button primary', 'Duyệt & tạo Calendar');
-  save.addEventListener('click', () => run(async () => {
-    if (!selectedCalendar()) throw new Error('Chưa chọn lịch đích.');
-    if (!confirmWrite('Tạo sự kiện mới trên Google Calendar?')) return;
-    const result = await post('/api/calendar/events', {
-      calendar_id: selectedCalendar(), goal_id: item.goal.id, start: item.start,
-      description: edit.value, busy_calendar_ids: state.calendars
-        .filter(c => c.selected).map(c => c.id) });
-    save.disabled = true; save.textContent = '✓ Đã tạo';
-    alertUser('Google Calendar đã tạo sự kiện' + (result.url ? '.' : '.'));
-  }));
-  actions.append(copy, remember, save);
-  card.append(edit, actions);
-  return card;
-}
-function renderPlans(response) {
-  const box = $('plan-results'); clear(box);
-  if (!response.items?.length) {
-    box.append(paragraph('Không có khung giờ phù hợp hoặc chưa thêm mục tiêu.'));
-  } else {
-    for (const item of response.items) box.append(proposalCard(item));
-  }
-  for (const skip of response.skipped || []) box.append(paragraph(skip));
-}
-async function generatePlan() {
-  const response = await post('/api/plan', {
-    day: dayInput.value,
-    start_hour: +$('start-hour').value, end_hour: +$('end-hour').value,
-    max_goals: +$('max-goals').value,
-    busy_calendar_ids: state.calendars.filter(c => c.selected).map(c => c.id),
-    target_calendar_id: selectedCalendar() || null, use_ai: false });
-  state.plan = response;
-  renderPlans(response);
-  alertUser('Đã gợi ý ' + response.items.length + ' việc; chưa ghi Google.');
-}
-
 function renderDrafts() {
   const box = $('drafts-list'); clear(box);
   $('draft-count').textContent = String(state.drafts.length);
   if (!state.drafts.length) {
-    box.append(paragraph('Chưa có bản nháp ChatGPT nào chờ bạn duyệt.')); return;
+    box.append(paragraph('Chưa có đề xuất nào chờ duyệt. Hãy yêu cầu ChatGPT Web tạo 1–3 công việc và 4 Todo/việc.')); return;
   }
   for (const draft of state.drafts) {
     const card = n('article', 'draft-card');
@@ -275,10 +105,21 @@ function renderDrafts() {
       }
       approve.disabled = true;
       try {
-        await post('/api/ai/drafts/' + enc(draft.id) + '/apply', {});
-        alertUser('Đã ghi Calendar sau khi bạn xác nhận.');
-        await loadDrafts();
-        await loadEvents();
+        const result = await post('/api/ai/drafts/' + enc(draft.id) + '/apply', {});
+        alertUser('Đã ghi Google Calendar sau khi bạn xác nhận.');
+        if (result.event_url) {
+          try {
+            const target = new URL(result.event_url);
+            if (target.protocol === 'https:' && target.hostname === 'calendar.google.com') {
+              const link = n('a', 'calendar-result-link', 'Mở sự kiện trên Google Calendar ↗');
+              link.href = target.href;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+              $('notice').append(n('span', '', '  '), link);
+            }
+          } catch { /* Some Calendar API responses omit a usable event URL. */ }
+        }
+        await Promise.all([loadDrafts(), loadFeedbackEvents(), loadLearning()]);
       } catch (error) {
         approve.disabled = false;
         throw error;
@@ -316,19 +157,25 @@ async function refreshData() {
   await loadContext();
   alertUser('Đã đọc và lưu dữ liệu vào SQLite. Không có thao tác ghi Google.');
 }
+async function loadFeedbackEvents() {
+  const result = await request('/api/learning/events?day=' + enc(dayInput.value));
+  state.feedbackEvents = result.items || [];
+  renderFeedbackChoices();
+}
+
 async function startDay() {
   if (!state.connected) throw new Error('Hãy kết nối tài khoản Google trước.');
   $('start-day').disabled = true;
   try {
     const report = await post('/api/data/refresh', { day: dayInput.value });
-    await Promise.all([loadEvents(), loadGoals(), loadContext(), loadDrafts(), loadLearning()]);
-    window.location.hash = 'existing';
-    tab('existing');
+    await Promise.all([loadFeedbackEvents(), loadContext(), loadDrafts(), loadLearning()]);
+    window.location.hash = 'chatgpt';
+    tab('chatgpt');
     const warning = report.sheet?.date_locale_mismatches_inferred ?
       ' Có cảnh báo định dạng ngày Google Sheets, xem tab Dữ liệu.' : '';
     alertUser('Đã đọc ' + report.calendar.events_cached +
       ' sự kiện và ' + (report.sheet?.rows_cached ?? 0) +
-      ' dòng Sheets. Chọn việc cần làm hoặc dùng ChatGPT đề xuất.' + warning);
+      ' dòng Sheets. Context đã sẵn sàng; gửi yêu cầu trong ChatGPT Web để tạo 4 Todo.' + warning);
   } finally {
     $('start-day').disabled = false;
   }
@@ -353,9 +200,10 @@ function renderFeedbackChoices() {
   const empty = n('option', '', 'Chọn sự kiện…');
   empty.value = '';
   box.append(empty);
-  for (const event of state.events.filter(e => !e.all_day && e.start && e.end)) {
-    const option = n('option', '', localTime(event.start) + ' · ' + event.summary);
-    option.value = event.id;
+  for (let i = 0; i < state.feedbackEvents.length; i++) {
+    const event = state.feedbackEvents[i];
+    const option = n('option', '', localTime(event.start) + ' · ' + event.title);
+    option.value = String(i);
     box.append(option);
   }
   if ([...box.options].some(o => o.value === selected)) box.value = selected;
@@ -458,11 +306,12 @@ async function loadLearning() {
 
 async function submitFeedback(event) {
   event.preventDefault();
-  const eventId = $('feedback-event').value;
-  if (!eventId) throw new Error('Hãy chọn một sự kiện đã diễn ra.');
+  const selected = $('feedback-event').value;
+  const item = selected === '' ? null : state.feedbackEvents[Number(selected)];
+  if (!item) throw new Error('Hãy chọn công việc đã diễn ra (bấm Chuẩn bị dữ liệu nếu danh sách trống).');
   const min = $('feedback-minutes').value.trim();
   await post('/api/learning/feedback', {
-    calendar_id: selectedCalendar(), event_id: eventId, day: dayInput.value,
+    calendar_id: item.calendar_id, event_id: item.event_id, day: dayInput.value,
     result: $('feedback-result').value, todo_quality: $('feedback-quality').value,
     reason: $('feedback-reason').value,
     actual_minutes: min === '' ? null : Number(min),
@@ -479,12 +328,11 @@ function selectYesterday() {
 }
 
 async function init() {
-  const [auth, calendar, sheet] = await Promise.all([
-    request('/api/auth/status'), request('/api/calendars').catch(() => ({ items: [] })),
+  const [auth, sheet] = await Promise.all([
+    request('/api/auth/status'),
     request('/api/sheets/status').catch(() => null),
   ]);
   state.connected = auth.connected;
-  state.calendars = calendar.items || [];
   $('connection-dot').classList.toggle('connected', state.connected);
   $('connection-status').textContent = state.connected ?
     'Google đã kết nối' : 'Chưa kết nối Google';
@@ -494,27 +342,14 @@ async function init() {
     document.querySelector('.sidebar-bottom').append(link);
   }
   if (sheet?.sheet_url) $('sheet-link').href = sheet.sheet_url;
-  renderCalendars();
-  await Promise.allSettled([loadGoals(), loadEvents(), loadDrafts(), loadContext(), loadLearning()]);
+  await Promise.allSettled([loadFeedbackEvents(), loadDrafts(), loadContext(), loadLearning()]);
 }
-$('event-preview').addEventListener('click', () => run(previewEvent));
-$('event-copy').addEventListener('click', () => run(() => copyText($('event-draft').value)));
-$('event-remember').addEventListener('click', () => run(rememberEvent));
-$('event-apply').addEventListener('click', () => run(applyEvent));
-$('reload-events').addEventListener('click', () => run(loadEvents));
-$('goal-form').addEventListener('submit', ev => run(() => addGoal(ev)));
-$('plan-btn').addEventListener('click', () => run(generatePlan));
 $('refresh-drafts').addEventListener('click', () => run(loadDrafts));
 $('refresh-data').addEventListener('click', () => run(refreshData));
 $('context-copy').addEventListener('click', () => run(() =>
   copyText(JSON.stringify(state.context || {}))));
-$('calendar-select').addEventListener('change', () => run(async () => {
-  state.event = null; await loadEvents();
-}));
 dayInput.addEventListener('change', () => run(async () => {
-  state.event = null;
-  $('plan-results').replaceChildren();
-  await Promise.allSettled([loadEvents(), loadDrafts(), loadContext()]);
+  await Promise.allSettled([loadFeedbackEvents(), loadDrafts(), loadContext()]);
 }));
 $('start-day').addEventListener('click', () => run(startDay));
 $('copy-ai-prompt').addEventListener('click', () => run(copyAiPrompt));

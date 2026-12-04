@@ -202,3 +202,29 @@ A user's browser session cannot be invoked automatically as a model API by
 vanilla JavaScript; only the authorized ChatGPT Web/Remote Desktop workflow
 performs reasoning. The fallback task-specific local template still works
 without ChatGPT.
+
+## V4.1 — ChatGPT Web data bridge (minimal UI)
+
+The manual Calendar-event browser and the manual new-goal planner have been
+removed from the website. Google Calendar itself is the event viewer.
+
+The app presents three screens only:
+
+- **Đề xuất & duyệt** — ChatGPT Web suggestions (1–3 tasks × 4 Todo),
+  optional edits, rejection and explicit human-confirmed write to Calendar.
+  The response offers a direct Google Calendar event link when available.
+- **Bộ xử lý dữ liệu** — Read-only Calendar/Sheets ingestion into private
+  SQLite and a short privacy-filtered Context Builder for ChatGPT.
+- **Vòng tự học** — Explicit outcome feedback, reversible evidence and
+  learned patterns. The feedback picker lists cached event IDs only; on
+  save, the backend checks the actual Google event using a read-only API.
+
+The existing goals and legacy recommendation REST endpoints remain temporarily
+for backward compatibility and existing data. The stripped-down website does
+not invoke them.
+
+ChatGPT Web continues to run ON DEMAND in the connected conversation using
+Remote Desktop Commander, not by an undocumented or hidden ChatGPT login
+inside localhost. Staging is a local SQLite write, and only the user's
+explicit confirmation calls a Google Calendar mutation. Source Google Sheet
+column E, OAuth secrets and learning evidence safeguards remain unchanged.

@@ -11,13 +11,11 @@
 <body>
   <div class="layout">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-icon">◈</span><span><strong>tool<span class="accent">calendar</span></strong><small>LOCAL WORKSPACE / V4</small></span></div>
+      <div class="brand"><span class="brand-icon">◈</span><span><strong>tool<span class="accent">calendar</span></strong><small>DATA BRIDGE / V4.1</small></span></div>
       <p class="nav-caption">KHÔNG GIAN CÔNG VIỆC</p>
       <nav aria-label="Chức năng">
-        <button type="button" class="nav-link active" data-tab="existing"><span>▦</span> Sự kiện đã có</button>
-        <button type="button" class="nav-link" data-tab="planning"><span>✦</span> Lập kế hoạch mới</button>
-        <button type="button" class="nav-link" data-tab="chatgpt"><span>◉</span> ChatGPT đề xuất <span class="count" id="draft-count">0</span></button>
-        <button type="button" class="nav-link" data-tab="data"><span>▥</span> Dữ liệu &amp; Context</button>
+        <button type="button" class="nav-link active" data-tab="chatgpt"><span>◉</span> Đề xuất &amp; duyệt <span class="count" id="draft-count">0</span></button>
+        <button type="button" class="nav-link" data-tab="data"><span>▥</span> Bộ xử lý dữ liệu</button>
         <button type="button" class="nav-link" data-tab="learning"><span>↻</span> Vòng tự học</button>
       </nav>
       <div class="sidebar-bottom">
@@ -29,85 +27,36 @@
     </aside>
     <div class="page">
       <header class="topbar">
-        <div><p class="eyebrow">WORKSPACE / DAILY PLANNER</p><h1>Hôm nay, tập trung vào điều quan trọng.</h1></div>
+        <div><p class="eyebrow">CHATGPT WEB / LOCAL DATA BRIDGE</p><h1>ChatGPT đề xuất. Bạn duyệt. Calendar lưu kết quả.</h1></div>
         <div class="top-controls">
           <label for="day-input">Ngày <input id="day-input" type="date"></label>
-          <label for="calendar-select">Lịch <select id="calendar-select" aria-label="Lịch Google"></select></label>
-          <button id="start-day" class="button primary" type="button">▶ Bắt đầu ngày</button>
+          <button id="start-day" class="button primary" type="button">↻ Chuẩn bị dữ liệu</button>
           <button id="reload" class="button subtle" type="button">↻ Làm mới</button>
         </div>
       </header>
       <main>
         <section class="swimlane" aria-label="Quy trình bốn vai trò">
-          <div class="lane"><span class="lane-number">01</span><div><strong>👤 Bạn</strong><small>Chọn mục tiêu</small></div></div>
-          <div class="lane"><span class="lane-number">02</span><div><strong>⚙️ Tự động</strong><small>Calendar/Sheet → SQLite</small></div></div>
-          <div class="lane"><span class="lane-number">03</span><div><strong>◉ ChatGPT</strong><small>Đề xuất 4 Todo</small></div></div>
-          <div class="lane"><span class="lane-number">04</span><div><strong>✓ Bạn duyệt</strong><small>Mới ghi Calendar</small></div></div>
+          <div class="lane"><span class="lane-number">01</span><div><strong>▥ Dữ liệu</strong><small>Google → SQLite</small></div></div>
+          <div class="lane"><span class="lane-number">02</span><div><strong>◉ ChatGPT Web</strong><small>Context gọn + kinh nghiệm</small></div></div>
+          <div class="lane"><span class="lane-number">03</span><div><strong>✓ Bạn duyệt</strong><small>Đúng 4 Todo / việc</small></div></div>
+          <div class="lane"><span class="lane-number">04</span><div><strong>▣ Calendar</strong><small>Đầu ra + đánh giá sau</small></div></div>
         </section>
         <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 
-        <section data-panel="existing" class="workspace-panel">
-          <div class="section-heading"><div><p class="eyebrow">01 / LỊCH CÓ SẴN</p><h2>Chọn việc và chia thành 4 Todo</h2><p>Không thay đổi lịch nếu bạn chưa bấm xác nhận.</p></div></div>
-          <div class="two-col">
-            <article class="card">
-              <div class="card-head"><h3>Công việc trong ngày</h3><button id="reload-events" class="button small subtle" type="button">↻ Tải lại</button></div>
-              <div id="event-list" class="event-list"><p class="muted">Đang tải sự kiện…</p></div>
-            </article>
-            <article class="card">
-              <h3>Đề xuất cho công việc đang chọn</h3>
-              <div id="event-selected" class="selected-title">Chọn một sự kiện ở cột bên trái</div>
-              <label class="field">Kq mong muốn<textarea id="event-outcome" rows="2" placeholder="Đầu ra có thể kiểm chứng"></textarea></label>
-              <button id="event-preview" type="button" class="button primary block">✦ Đề xuất 4 Todo</button>
-              <div id="event-review" hidden>
-                <p class="muted" id="event-suggestion-source"></p>
-                <label class="field">Kq và 4 Todo (có thể sửa)<textarea id="event-draft" rows="8"></textarea></label>
-                <div class="actions">
-                  <button id="event-copy" class="button subtle" type="button">Sao chép</button>
-                  <button id="event-remember" class="button subtle" type="button">Ghi nhớ mẫu</button>
-                  <button id="event-apply" class="button primary" type="button">Duyệt &amp; ghi Calendar</button>
-                </div>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section data-panel="planning" class="workspace-panel" hidden>
-          <div class="section-heading"><p class="eyebrow">02 / LÊN VIỆC MỚI</p><h2>Chọn khung giờ trống</h2><p>Gợi ý miễn phí theo loại công việc và mẫu bạn từng duyệt.</p></div>
-          <div class="two-col">
-            <article class="card">
-              <h3>Thêm mục tiêu</h3>
-              <form id="goal-form">
-                <label class="field">Tên công việc<input id="goal-title" required maxlength="180" placeholder="Ví dụ: Xây bản demo đồng bộ"></label>
-                <label class="field">Kq cần đạt<input id="goal-outcome" required maxlength="450" placeholder="Ví dụ: Demo chạy được"></label>
-                <div class="row-fields"><label class="field">Thời lượng (phút)<input id="goal-minutes" type="number" min="20" max="480" value="90"></label>
-                <label class="field">Ưu tiên (1–5)<input id="goal-priority" type="number" min="1" max="5" value="4"></label></div>
-                <button type="submit" class="button primary block">+ Thêm vào danh sách</button>
-              </form>
-              <div id="goal-list" class="goal-list"></div>
-            </article>
-            <article class="card">
-              <h3>Đề xuất lịch rảnh</h3>
-              <div class="row-fields"><label class="field">Từ giờ<input id="start-hour" type="number" min="0" max="23" value="8"></label>
-                <label class="field">Đến giờ<input id="end-hour" type="number" min="1" max="24" value="18"></label>
-                <label class="field">Số việc tối đa<input id="max-goals" type="number" min="1" max="6" value="3"></label></div>
-              <button id="plan-btn" class="button primary block" type="button">✦ Đề xuất lịch hôm nay</button>
-              <div id="plan-results" class="plan-results"></div>
-            </article>
-          </div>
-        </section>
-
         <section data-panel="chatgpt" class="workspace-panel" hidden>
-          <div class="section-heading"><p class="eyebrow">03 / AI ĐIỀU PHỐI</p><h2>ChatGPT đề xuất — bạn quyết định</h2><p>ChatGPT Web dùng Remote Desktop Commander để đọc context và chuyển đề xuất về đây. Không cần đăng nhập ChatGPT trong website.</p></div>
-          <div class="card info-card"><strong>Luồng đề xuất</strong><p>Trong ChatGPT, yêu cầu: “Đọc context Tool Calendar hôm nay qua Remote Desktop Commander, ưu tiên tối đa 3 việc, mỗi việc 4 Todo, và gửi bản nháp vào Tool Calendar.”</p>
-            <div class="actions"><button id="refresh-drafts" class="button subtle" type="button">↻ Tải các đề xuất</button>
-              <button id="copy-ai-prompt" class="button primary" type="button">Sao chép yêu cầu cho ChatGPT</button>
-              <a class="button subtle" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Mở ChatGPT Web ↗</a></div>
+          <div class="section-heading"><p class="eyebrow">01 / CHATGPT WEB → GOOGLE CALENDAR</p><h2>Đề xuất công việc và 4 Todo từ ChatGPT</h2><p>Tool này không lập kế hoạch thay ChatGPT: nó chỉ tối ưu dữ liệu, chuyển đề xuất về đây và giữ bằng chứng để học. Mọi thao tác ghi Calendar cần bạn xác nhận.</p></div>
+          <div class="card info-card"><strong>Quy trình ngắn gọn</strong><p><b>1.</b> Bấm “Chuẩn bị dữ liệu”. <b>2.</b> Sao chép yêu cầu và gửi trong ChatGPT Web đang kết nối Remote Desktop Commander. <b>3.</b> Tải đề xuất, xem 4 Todo và duyệt. Bạn có thể xem mọi sự kiện trực tiếp trong Google Calendar.</p>
+            <div class="actions">
+              <button id="copy-ai-prompt" class="button primary" type="button">2. Sao chép yêu cầu ChatGPT</button>
+              <a class="button subtle" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Mở ChatGPT Web ↗</a>
+              <button id="refresh-drafts" class="button subtle" type="button">3. Nhận đề xuất ChatGPT</button>
+              <a class="button subtle" href="https://calendar.google.com/calendar/u/0/r/day" target="_blank" rel="noopener noreferrer">Xem Google Calendar ↗</a></div>
           </div>
-          <div id="drafts-list" class="draft-list"><p class="muted">Chưa có đề xuất từ ChatGPT.</p></div>
+          <div id="drafts-list" class="draft-list"><p class="muted">Chưa có đề xuất chờ duyệt. Hãy gửi yêu cầu trong ChatGPT Web trước.</p></div>
         </section>
 
         <section data-panel="data" class="workspace-panel" hidden>
-          <div class="section-heading"><p class="eyebrow">04 / DỮ LIỆU CÓ KIỂM SOÁT</p><h2>Calendar &amp; Sheets → SQLite → Context</h2><p>Chỉ đọc Google. Không tự sửa cột E, sự kiện hay nội dung Sheet.</p></div>
+          <div class="section-heading"><p class="eyebrow">02 / XỬ LÝ DỮ LIỆU VÀ TỐI ƯU CONTEXT</p><h2>Calendar &amp; Sheets → SQLite → Context</h2><p>Chỉ đọc Google. Không tự sửa cột E, sự kiện hay nội dung Sheet.</p></div>
           <div class="two-col">
             <article class="card">
               <h3>Đồng bộ đọc dữ liệu</h3>
@@ -124,7 +73,7 @@
           </div>
         </section>
         <section data-panel="learning" class="workspace-panel" hidden>
-          <div class="section-heading"><p class="eyebrow">05 / HỌC TỪ KẾT QUẢ</p>
+          <div class="section-heading"><p class="eyebrow">03 / BỘ NHỚ KINH NGHIỆM</p>
             <h2>Vòng phản hồi: hôm nay tốt hơn hôm qua</h2>
             <p>Đánh giá sau khi làm việc. Chỉ lưu vào SQLite; không tự ghi Calendar hoặc Sheets.</p>
           </div>
