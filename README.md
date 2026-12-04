@@ -106,6 +106,8 @@ The existing sheet is never cleared: the sync appends beneath the last used A:H 
 
 ## Security
 
+The local web now protects write requests with a browser CSRF header and Origin/Host validation, sends CSP and other security headers, uses Google OAuth state + PKCE, and atomically stores local tokens with 0600 permissions. Start Uvicorn with `--no-access-log` to avoid exposing OAuth callback codes in request logs. This remains a **single-user loopback service**, not a public or LAN application.
+
 The daily Sheets import requires a **new Google OAuth consent** for the Sheets scope. The human must enable the timer locally; see the deployment guide.
 
 Never commit `credentials.json`, `token.json`, personal event contents, `.env`, or API keys. OAuth tokens are saved on the local machine. Human reviews and applies live changes; see AGENT.md.

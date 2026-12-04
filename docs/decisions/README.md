@@ -8,3 +8,5 @@ This directory is deliberately named `docs/decisions/` (plural) to match the man
 - [0004 — Next-day Calendar → Sheets journal](0004-calendar-sheets-journal.md)
 
 Use the format **Status / Context / Decision / Consequences** for any new ADR. Preserve prior decisions even if superseded; add a new record referencing the old one.
+
+- [0006](0006-loopback-security.md): Loopback web security, CSRF, OAuth PKCE and private token writes.

@@ -27,7 +27,7 @@ If using optional AI, install `pip install -e ".[ai,dev]"` and export `OPENAI_AP
 ## Start backend
 
 ```bash
-uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000
+uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 FastAPI reads the local JSON backlog (`data/goals.json`), creates it when a goal is saved, and keeps Google token in `~/.config/tool_calendar/token.json`. Optionally set `GOOGLE_CREDENTIALS_PATH`, `GOOGLE_TOKEN_PATH`, `TOOL_CALENDAR_DATA` and `SESSION_SECRET`.
@@ -65,6 +65,25 @@ uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000
 When `src/frontend/dist` exists, FastAPI can serve the built static frontend at **http://127.0.0.1:8000**. If OAuth returns to the dev frontend, set `FRONTEND_ORIGIN=http://127.0.0.1:8000` on the backend before launching.
 
 ## Security notes
+
+**Security update (December 2026):** Run Uvicorn with `--no-access-log` to
+avoid putting authorization codes from the OAuth callback into access logs.
+The server accepts only loopback Host names, and rejects browser cross-site
+writes (Host/Origin and a mandatory custom `X-Tool-Calendar-Request: 1`
+header on JSON mutations). The React client adds the header automatically.
+No permissive CORS is configured. Direct CLI API clients must include it.
+
+Google OAuth uses a signed state cookie and PKCE. Credentials, OAuth tokens,
+local goals and sync state are written with atomic owner-only (0600) files.
+Recommended local permissions: `chmod 600 credentials.json .env`.
+The backend adds CSP, frame denial, no-sniff, referrer and API no-cache
+headers. Google Fonts remote imports were removed.
+
+**Limit:** This is NOT authentication for LAN or Internet access. Keep ports
+bound to `127.0.0.1`; do not publish through reverse proxies. Malicious
+software running as the same OS user remains able to access local data.
+If your Google credentials leak, revoke access from your Google Account.
+
 
 - Do not expose port 8000 or 5173 on a shared/public interface.
 - A single-user app is **not** an authenticated multi-user service.

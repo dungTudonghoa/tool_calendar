@@ -82,6 +82,8 @@ The `src/tool_calendar/sheets_sync.py` CLI is a separate write path from the int
 
 - All writes are interactive and user-confirmed.
 - Runtime API binds to `127.0.0.1`; this is **not** a production authentication system.
+- `security.py` validates Host/Origin and JSON mutation header, adds no-cache/CSP/frame/referrer controls; no permissive CORS. `private_files.py` writes OAuth tokens and personal state atomically with owner-only permissions.
+- OAuth consent uses signed state + PKCE; the frontend never receives refresh tokens.
 - Python package follows the `src` packaging layout; frontend is `src/frontend`.
 - Events from multiple selected calendars may block proposals.
 - There is no gRPC transport; see `docs/api.md` and ADR 0003.

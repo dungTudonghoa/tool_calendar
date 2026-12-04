@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from tool_calendar.api import app
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Tool-Calendar-Request": "1"})
 
 
 def test_health():
@@ -83,3 +83,43 @@ def test_sheets_status_is_read_only_and_does_not_assume_timer_active():
             assert result.json()["sheet_url"].endswith("#gid=1646448437")
             state_path.write_text('{"last_synced_date": "2026-12-04"}', encoding="utf-8")
             assert client.get("/api/sheets/status").json()["last_synced_date"] == "2026-12-04"
+
+
+def test_mutation_rejected_without_csrf_header():
+    response = TestClient(app).post("/api/goals", json={
+        "title": "Không được thêm", "outcome": "Thử nghiệm",
+    })
+    assert response.status_code == 403
+
+
+def test_mutation_rejected_from_untrusted_origin():
+    response = client.post("/api/goals", json={
+        "title": "Không được thêm", "outcome": "Thử nghiệm",
+    }, headers={"Origin": "https://untrusted.example"})
+    assert response.status_code == 403
+
+
+def test_cross_site_fetch_metadata_rejected():
+    response = client.post("/api/plan", json={"day": "2099-12-07"},
+                           headers={"Sec-Fetch-Site": "cross-site"})
+    assert response.status_code == 403
+
+
+def test_mutation_requires_json_content_type():
+    response = client.post("/api/goals", content="title=test",
+                           headers={"Content-Type": "text/plain"})
+    assert response.status_code == 415
+
+
+def test_untrusted_host_rejected():
+    assert client.get("/api/health", headers={"Host": "evil.example"}).status_code == 400
+
+
+def test_security_response_headers():
+    result = client.get("/api/health")
+    assert result.status_code == 200
+    assert result.headers["x-content-type-options"] == "nosniff"
+    assert result.headers["x-frame-options"] == "DENY"
+    assert result.headers["cache-control"] == "no-store"
+    assert "frame-ancestors 'none'" in result.headers["content-security-policy"]
+    assert result.headers["referrer-policy"] == "no-referrer"
