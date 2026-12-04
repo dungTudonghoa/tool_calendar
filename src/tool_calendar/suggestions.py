@@ -100,7 +100,8 @@ TEMPLATES: dict[str, tuple[tuple[str, str], ...]] = {
 
 
 def normalize(value: str) -> str:
-    raw = unicodedata.normalize("NFKD", value.lower().replace("đ", "d"))
+    clean_title = re.sub(r"^\\s*\\[SMART\\]\\s*", "", value, flags=re.IGNORECASE)
+    raw = unicodedata.normalize("NFKD", clean_title.lower().replace("đ", "d"))
     return re.sub(r"[^a-z0-9]+", " ", "".join(c for c in raw if not unicodedata.combining(c))).strip()
 
 

@@ -379,7 +379,7 @@ def save_event(payload: EventCreate) -> dict[str, Any]:
         # must never turn a successful event creation into a retryable error.
         try:
             learned = remember_approved(goal.title, payload.description)
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):
             learned = False
         return {
             "learned": learned,
@@ -462,7 +462,7 @@ def apply_enrich(payload: EnrichApply) -> dict[str, Any]:
         )
         try:
             learned = remember_approved(event.get("summary") or "", payload.block)
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):
             learned = False
         return {"updated": True, "learned": learned, "url": event.get("htmlLink")}
     except Exception as exc:

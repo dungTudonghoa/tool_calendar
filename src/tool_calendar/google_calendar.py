@@ -121,7 +121,10 @@ def enrich_existing_event(
     updated = merge_description(actual, block)
     if updated == actual:
         return event
-    return service.events().patch(
+    response = service.events().patch(
         calendarId=calendar_id, eventId=event_id,
         body={"description": updated}, sendUpdates="none",
     ).execute()
+    # Preserve original title for local approved-example learning if the API
+    # responds with a minimal patch resource containing only changed fields.
+    return {**event, **response}

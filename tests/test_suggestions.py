@@ -78,3 +78,14 @@ def test_invalid_example_not_saved():
         with pytest.raises(ValueError):
             remember_approved("A title", "Kq: invalid\nTodo:\n- 1")
         assert not (Path(folder) / "memory.json").exists()
+
+
+
+def test_generated_calendar_title_prefix_does_not_block_memory_match():
+    with TemporaryDirectory() as folder, patch.dict("os.environ", {
+        "TOOL_CALENDAR_TODO_EXAMPLES": str(Path(folder) / "approved.json")
+    }):
+        draft = "Kq: Demo API\nTodo:\n- Phân tích\n- Dựng mã\n- Viết test\n- Chạy thử"
+        remember_approved("Viết code Python API", draft)
+        _, source = choose_outline(Goal("id", "[SMART] Viết code Python API", "Demo API", 60))
+        assert source == "Đã duyệt trước"

@@ -163,3 +163,72 @@ def test_approved_example_manual_endpoint_is_explicit_and_local():
             assert saved.json()["saved"] is True
             assert json.loads(path.read_text())["items"][0]["title"] == "Slide báo cáo"
             assert client.get("/api/suggestions/status").json()["approved_examples"] == 1
+
+
+
+def test_preview_never_learns_without_approval():
+    from tool_calendar.core import Goal
+    with tempfile.TemporaryDirectory() as folder:
+        memory = Path(folder) / "approved.json"
+        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}), (
+            patch("tool_calendar.api.load_goals", return_value=[
+                Goal("demo", "Viết code Python", "API chạy được", 60)
+            ]),
+            patch("tool_calendar.api.get_service", side_effect=RuntimeError("offline")),
+        ):
+            result = client.post("/api/plan", json={
+                "day": "2099-12-07", "start_hour": 8, "end_hour": 18,
+            })
+            assert result.status_code == 200, result.text
+            assert not memory.exists()
+
+
+def test_successful_calendar_patch_remembers_and_failed_patch_does_not():
+    with tempfile.TemporaryDirectory() as folder:
+        memory = Path(folder) / "approved.json"
+        desc = "Kq: 01 bản demo\nTodo:\n- Phân tích\n- Thiết kế\n- Viết mã\n- Kiểm tra"
+        payload = {
+            "calendar_id": "fake", "event_id": "fake-event",
+            "expected_description": "Lưu ý", "block": desc,
+        }
+        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}), (
+            patch("tool_calendar.api.connected_service", return_value=object()),
+            patch("tool_calendar.api.enrich_existing_event",
+                  return_value={"summary": "Viết code Python", "htmlLink": "https://example.invalid/event"}),
+        ):
+            result = client.post("/api/calendar/enrich", json=payload)
+            assert result.status_code == 200, result.text
+            assert result.json()["learned"] is True
+            assert memory.exists()
+        memory.unlink()
+        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}), (
+            patch("tool_calendar.api.connected_service", return_value=object()),
+            patch("tool_calendar.api.enrich_existing_event", side_effect=ValueError("stale")),
+        ):
+            result = client.post("/api/calendar/enrich", json=payload)
+            assert result.status_code == 400
+            assert not memory.exists()
+
+
+def test_successful_new_calendar_event_remembers():
+    from tool_calendar.core import Goal
+    with tempfile.TemporaryDirectory() as folder:
+        memory = Path(folder) / "approved.json"
+        desc = "Kq: API hoạt động\nTodo:\n- Thiết kế\n- Viết code\n- Viết test\n- Chạy thử"
+        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(memory)}), (
+            patch("tool_calendar.api.connected_service", return_value=object()),
+            patch("tool_calendar.api.load_goals", return_value=[
+                Goal("demo", "Viết code Python API", "API hoạt động", 60)
+            ]),
+            patch("tool_calendar.api.events_from_calendars", return_value=[]),
+            patch("tool_calendar.api.create_proposal",
+                  return_value={"id": "new-event", "summary": "demo"}),
+        ):
+            result = client.post("/api/calendar/events", json={
+                "calendar_id": "fake", "goal_id": "demo",
+                "start": "2099-12-07T09:00:00+07:00",
+                "description": desc, "busy_calendar_ids": [],
+            })
+            assert result.status_code == 201, result.text
+            assert result.json()["learned"] is True
+            assert memory.exists()
