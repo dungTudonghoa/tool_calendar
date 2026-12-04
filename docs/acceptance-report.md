@@ -49,3 +49,14 @@ SQLite, read-only data processing and a ChatGPT Web → human approval handoff.
 - Xem bản nháp đang chờ duyệt. Người dùng có thể sửa bốn Todo, sau đó mới quyết định có bấm **Duyệt & ghi Calendar** hay không.
 - Nếu muốn một ngày khác, yêu cầu ChatGPT Web: “Dùng Remote Desktop Commander để refresh/context Tool Calendar ngày YYYY-MM-DD rồi gửi tối đa 3 đề xuất, mỗi việc đúng 4 Todo, vào phần chờ duyệt.”
 - Không cần mở Terminal cho phần giao diện khi systemd web đang active.
+
+
+## Xác minh sau khi triển khai cổng chính
+
+Ngày 04/12/2026, Fedora `static.vnpt.vn`:
+- `tool-calendar-web.service` đã restart thành công; `127.0.0.1:8000/` trả HTTP 200.
+- `/api/health` báo version `0.3.0`; Google OAuth `connected: true`.
+- Timer `tool-calendar-sheets-sync.timer` vẫn `active`.
+- Tab ChatGPT có **1 bản nháp đang chờ người dùng duyệt** với 4 Todo; mô tả sự kiện Google gốc đã được đọc lại và xác nhận không đổi.
+- GitHub Actions của PR #2 (Python + kiểm tra vanilla JavaScript) hoàn thành **success**.
+- Nhánh không merge; PR #2 vẫn là Draft để người dùng kiểm tra.
