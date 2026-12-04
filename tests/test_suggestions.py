@@ -89,3 +89,20 @@ def test_generated_calendar_title_prefix_does_not_block_memory_match():
         remember_approved("Viết code Python API", draft)
         _, source = choose_outline(Goal("id", "[SMART] Viết code Python API", "Demo API", 60))
         assert source == "Đã duyệt trước"
+
+
+
+def test_same_category_different_titles_uses_distinct_topic_text():
+    with TemporaryDirectory() as folder, patch.dict("os.environ", {
+        "TOOL_CALENDAR_TODO_EXAMPLES": str(Path(folder) / "approved.json")
+    }):
+        first, source1 = choose_outline(Goal("1", "Làm slide giới thiệu sản phẩm", "Bộ slide", 60))
+        second, source2 = choose_outline(Goal("2", "Làm slide hướng dẫn sử dụng", "Bộ slide", 60))
+        assert first[0][0] != second[0][0]
+        assert "sản phẩm" in first[0][0]
+        assert "hướng dẫn" in second[0][0]
+        assert source1 == source2 == "Mẫu: Slide / trình bày"
+
+
+def test_sync_tool_name_with_underscores_is_recognised():
+    assert category_of("Cải tiến tool_calendar_sheet v1") == "sync"

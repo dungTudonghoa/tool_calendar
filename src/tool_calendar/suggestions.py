@@ -23,13 +23,13 @@ STOPWORDS = frozenset({
 })
 RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("debug", ("sua loi", "debug", "bug", "khac phuc loi", "fix bug")),
-    ("sync", ("dong bo", "sync", "calendar sheets", "google sheets")),
+    ("sync", ("dong bo", "sync", "calendar sheets", "calendar sheet", "google sheets", "google sheet")),
     ("presentation", ("slide", "seminar", "thuyet trinh", "powerpoint", "pptx", "presentation")),
     ("study", ("on tap", "bai tap", "de thi", "luyen thi", "hoc tap", "giai de")),
     ("research", ("nghien cuu", "paper", "khao sat", "tai lieu tham khao", "literature review")),
     ("data", ("phan tich du lieu", "excel", "dashboard", "bieu do", "thong ke", "dataset")),
     ("software", ("viet code", "code", "python", "react", "javascript", "api",
-                  "phan mem", "ung dung", "repository", "backend", "frontend", "web app")),
+                  "phan mem", "ung dung", "repository", "backend", "frontend", "web app", "tool", "du an phan mem")),
     ("writing", ("viet bao cao", "viet bai", "soan thao", "luan van", "bao cao", "tai lieu")),
     ("planning", ("lap ke hoach", "lich trinh", "roadmap", "ke hoach")),
 )
@@ -155,6 +155,38 @@ def _similarity(title: str, outcome: str, candidate: dict) -> float:
     return 0.85 * title_overlap + 0.15 * outcome_overlap
 
 
+LABELS = {
+    "debug": "Sửa lỗi", "sync": "Đồng bộ dữ liệu",
+    "presentation": "Slide / trình bày", "study": "Học tập",
+    "research": "Nghiên cứu", "data": "Phân tích dữ liệu",
+    "software": "Lập trình", "writing": "Soạn thảo",
+    "planning": "Lập kế hoạch", "general": "Công việc khác",
+}
+START_ACTIONS = {
+    "debug": "Tái hiện lỗi trong: ",
+    "sync": "Chốt nguồn và đích dữ liệu cho: ",
+    "presentation": "Chốt dàn ý và thông điệp cho: ",
+    "study": "Chọn kiến thức cần ôn cho: ",
+    "research": "Chốt câu hỏi nghiên cứu về: ",
+    "data": "Xác định chỉ số cần phân tích cho: ",
+    "software": "Chốt chức năng cần làm cho: ",
+    "writing": "Chốt dàn ý và người đọc cho: ",
+    "planning": "Chốt mục tiêu và mốc của: ",
+}
+
+
+def task_template(goal: Goal, category: str) -> list[tuple[str, str]]:
+    """Put the concrete task in one short action; never invent details."""
+    outlines = list(TEMPLATES[category])
+    if category in START_ACTIONS:
+        topic = re.sub(r"^\\s*\\[SMART\\]\\s*", "", goal.title, flags=re.I).strip()
+        topic = " ".join(topic.split())
+        if len(topic) > 56:
+            topic = topic[:53].rstrip() + "..."
+        outlines[0] = (START_ACTIONS[category] + topic, outlines[0][1])
+    return outlines
+
+
 def choose_outline(goal: Goal) -> tuple[list[tuple[str, str]], str]:
     """Use an approved near-match, otherwise use deterministic domain rules."""
     category = category_of(goal.title, goal.outcome)
@@ -173,7 +205,7 @@ def choose_outline(goal: Goal) -> tuple[list[tuple[str, str]], str]:
             isinstance(s, str) and s.strip() for s in steps
         ):
             return [(step, "Hoàn thành và kiểm tra: " + step) for step in steps], "Đã duyệt trước"
-    return list(TEMPLATES[category]), "Mẫu " + category
+    return task_template(goal, category), "Mẫu: " + LABELS[category]
 
 
 def remember_approved(title: str, description: str) -> bool:
