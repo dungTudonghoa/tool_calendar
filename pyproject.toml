@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tool-calendar"
+version = "0.1.0"
+description = "Daily SMART work suggestions with 4 description TODOs per Google Calendar event"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit>=1.35,<3",
+    "google-api-python-client>=2.100,<3",
+    "google-auth-httplib2>=0.2,<1",
+    "google-auth-oauthlib>=1.2,<2",
+]
+
+[project.optional-dependencies]
+ai = ["openai>=1.68,<4", "pydantic>=2,<3"]
+
+[tool.setuptools.packages.find]
+include = ["tool_calendar*"]

@@ -1,0 +1,21 @@
+# Never commit Google OAuth clients, credentials, tokens or API keys.
+credentials.json
+**/credentials.json
+token.json
+**/token.json
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.config/
+data/goals.json
+data/goals.json.tmp
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
