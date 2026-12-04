@@ -12,6 +12,7 @@ from typing import Any
 from .core import TIME_ZONE, busy_periods
 from .database import connect, db_path
 from .suggestions import approved_count, category_of
+from .learning import context_lessons
 
 
 def _busy_slots(rows: list[dict], day: date) -> list[str]:
@@ -102,6 +103,7 @@ def build_context(day: date, *, days_back: int = 7, max_bytes: int = 7000) -> di
             "needs_source_locale_review": bool(mismatches and int(mismatches["value"]) > 0),
         },
         "approved_todo_examples_count": approved_count(),
+        "learning": context_lessons(),
         "pending_ai_drafts": proposals,
         "constraints": {"max_priority_tasks": 3, "todos_per_task": 4,
                         "calendar_write": "Only after explicit human approval",
@@ -112,6 +114,8 @@ def build_context(day: date, *, days_back: int = 7, max_bytes: int = 7000) -> di
     while len(json.dumps(result, ensure_ascii=False).encode()) > max_bytes and result["tasks"]:
         result["tasks"].pop()
         result["calendar_cache"]["tasks_included"] = len(result["tasks"])
+    while len(json.dumps(result, ensure_ascii=False).encode()) > max_bytes and result["learning"]["validated_patterns"]:
+        result["learning"]["validated_patterns"].pop()
     result["context_bytes"] = len(json.dumps(result, ensure_ascii=False).encode())
     result["token_estimate_not_exact"] = (result["context_bytes"] + 2) // 3
     result["context_limit_bytes"] = max_bytes

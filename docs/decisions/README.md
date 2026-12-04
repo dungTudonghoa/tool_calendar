@@ -11,3 +11,5 @@
 
 Previous ADRs preserve historical design decisions. ADR 0010 supersedes
 React/Vite as a runtime dependency; Python FastAPI remains.
+
+- [0011 — Evidence-based learning loop and human feedback](0011-feedback-learning-loop.md)

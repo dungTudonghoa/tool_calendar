@@ -57,7 +57,7 @@ function tab(name) {
   document.querySelectorAll('[data-tab]').forEach(button =>
     button.classList.toggle('active', button.dataset.tab === name));
 }
-const tabs = new Set(['existing', 'planning', 'chatgpt', 'data']);
+const tabs = new Set(['existing', 'planning', 'chatgpt', 'data', 'learning']);
 document.querySelectorAll('[data-tab]').forEach(btn =>
   btn.addEventListener('click', () => {
     window.location.hash = btn.dataset.tab;
@@ -84,6 +84,7 @@ function renderCalendars() {
   box.value = valid ? prev : (preferred?.id || box.options[0]?.value || '');
 }
 function renderEvents() {
+  renderFeedbackChoices();
   const box = $('event-list'); clear(box);
   const rows = state.events.filter(e => !e.all_day && e.start && e.end)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
@@ -283,7 +284,14 @@ function renderDrafts() {
         throw error;
       }
     }));
-    actions.append(copy, approve);
+    const reject = n('button', 'button subtle', 'Không chọn gợi ý');
+    reject.addEventListener('click', () => run(async () => {
+      if (!confirmWrite('Bỏ đề xuất này? Không có thao tác ghi Google.')) return;
+      await post('/api/ai/drafts/' + enc(draft.id) + '/dismiss', {});
+      alertUser('Đã bỏ đề xuất. Lựa chọn này được ghi nhớ để thống kê.');
+      await Promise.all([loadDrafts(), loadLearning()]);
+    }));
+    actions.append(copy, reject, approve);
     card.append(textarea, actions); box.append(card);
   }
 }
@@ -308,6 +316,139 @@ async function refreshData() {
   await loadContext();
   alertUser('Đã đọc và lưu dữ liệu vào SQLite. Không có thao tác ghi Google.');
 }
+function renderFeedbackChoices() {
+  const box = $('feedback-event');
+  if (!box) return;
+  const selected = box.value;
+  clear(box);
+  const empty = n('option', '', 'Chọn sự kiện…');
+  empty.value = '';
+  box.append(empty);
+  for (const event of state.events.filter(e => !e.all_day && e.start && e.end)) {
+    const option = n('option', '', localTime(event.start) + ' · ' + event.summary);
+    option.value = event.id;
+    box.append(option);
+  }
+  if ([...box.options].some(o => o.value === selected)) box.value = selected;
+}
+
+function renderLearnedPattern(item) {
+  const card = n('div', 'plan-card pattern-card');
+  card.append(n('h4', '', item.example_title));
+  const badges = n('div', 'pattern-meta');
+  badges.append(n('span', 'pattern-tag', item.category));
+  badges.append(n('span', 'pattern-tag' + (item.eligible ? ' ready' : ''),
+    item.eligible ? 'Đủ bằng chứng' : item.disabled ? 'Đã tắt' : 'Chưa đủ bằng chứng'));
+  badges.append(n('span', 'pattern-tag',
+    item.positive_count + '/' + item.observed_count + ' lần đạt & hữu ích'));
+  card.append(badges);
+  const lines = n('ol');
+  for (const step of item.steps) lines.append(n('li', '', step));
+  card.append(lines);
+  const toggle = n('button', 'button subtle',
+    item.disabled ? 'Bật lại mẫu' : 'Tạm tắt mẫu này');
+  toggle.addEventListener('click', () => run(async () => {
+    await patch('/api/learning/patterns/' + enc(item.fingerprint),
+      { disabled: !item.disabled });
+    alertUser(item.disabled ? 'Đã kích hoạt lại mẫu.' :
+      'Đã tạm tắt mẫu học; các đánh giá được giữ lại.');
+    await loadLearning();
+  }));
+  card.append(toggle);
+  return card;
+}
+
+async function loadLearning() {
+  const [summary, feedback] = await Promise.all([
+    request('/api/learning/summary'),
+    request('/api/learning/feedback'),
+  ]);
+  $('learning-summary').textContent =
+    summary.feedback_count + ' đánh giá đã ghi · ' +
+    summary.completed_count + ' việc đạt · ' +
+    summary.ready_patterns + ' mẫu đủ bằng chứng.\n' +
+    (Object.keys(summary.issue_counts).length ?
+      'Khó khăn: ' + Object.entries(summary.issue_counts)
+        .map(([reason, count]) => reason + ': ' + count).join(', ') :
+      'Chưa có khó khăn lặp lại được ghi nhận.') +
+    '\nChỉ học khi có ít nhất 3 đánh giá, 75% vừa đạt vừa hữu ích.' +
+    (summary.duration_hints.length ?
+      '\nƯớc lượng: ' + summary.duration_hints.map(x =>
+        x.category + ' thực tế ≈ ' + x.median_actual_to_planned +
+        ' × thời gian dự kiến (' + x.samples + ' lần)').join('; ') : '') +
+    (summary.priority_hints.length ?
+      '\nTần suất duyệt: ' + summary.priority_hints.map(x =>
+        x.category + ': ' + Math.round(x.approval_rate * 100) + '%').join('; ') : '');
+  const patterns = $('learning-patterns'); clear(patterns);
+  if (!summary.patterns.length) {
+    patterns.append(paragraph('Chưa có mẫu học. Hãy đánh giá công việc đã thực hiện.'));
+  } else {
+    for (const item of summary.patterns) patterns.append(renderLearnedPattern(item));
+  }
+  const history = $('learning-history'); clear(history);
+  if (!feedback.items.length) {
+    history.append(paragraph('Chưa có phản hồi nào.'));
+  }
+  for (const item of feedback.items) {
+    const row = n('div', 'history-entry');
+    const left = n('div');
+    left.append(n('strong', '', item.title));
+    left.append(n('small', '', item.day + ' · ' + item.result +
+      ' · Todo: ' + item.todo_quality +
+      (item.actual_minutes !== null ? ' · thực tế ' + item.actual_minutes + ' phút' : '')));
+    const remove = n('button', 'button small subtle', 'Xóa đánh giá');
+    remove.addEventListener('click', () => run(async () => {
+      if (!confirmWrite('Xóa đánh giá này và tính lại các mẫu đã học?')) return;
+      await request('/api/learning/feedback/' + enc(item.id), 'DELETE');
+      alertUser('Đã xóa đánh giá và tính lại mức tin cậy.');
+      await loadLearning();
+    }));
+    row.append(left, remove); history.append(row);
+  }
+  const decisions = $('learning-decisions'); clear(decisions);
+  if (!summary.recent_decisions.length) {
+    decisions.append(paragraph('Chưa có lựa chọn ChatGPT được lưu.'));
+  }
+  for (const item of summary.recent_decisions) {
+    const row = n('div', 'history-entry');
+    const left = n('div');
+    left.append(n('strong', '', item.title));
+    left.append(n('small', '', item.decision === 'approved' ?
+      'Bạn đã duyệt' : 'Bạn đã bỏ qua'));
+    const undo = n('button', 'button small subtle', 'Bỏ tín hiệu học');
+    undo.addEventListener('click', () => run(async () => {
+      if (!confirmWrite('Xóa tín hiệu học từ lựa chọn này? Không hoàn tác Calendar.')) return;
+      await request('/api/learning/decisions/' + enc(item.draft_id), 'DELETE');
+      await loadLearning();
+      alertUser('Đã xóa tín hiệu học từ lựa chọn.');
+    }));
+    row.append(left, undo);
+    decisions.append(row);
+  }
+}
+
+async function submitFeedback(event) {
+  event.preventDefault();
+  const eventId = $('feedback-event').value;
+  if (!eventId) throw new Error('Hãy chọn một sự kiện đã diễn ra.');
+  const min = $('feedback-minutes').value.trim();
+  await post('/api/learning/feedback', {
+    calendar_id: selectedCalendar(), event_id: eventId, day: dayInput.value,
+    result: $('feedback-result').value, todo_quality: $('feedback-quality').value,
+    reason: $('feedback-reason').value,
+    actual_minutes: min === '' ? null : Number(min),
+  });
+  alertUser('Đã lưu đánh giá vào SQLite. Google Calendar/Sheets không thay đổi.');
+  await Promise.all([loadLearning(), loadContext()]);
+}
+
+function selectYesterday() {
+  const [year, month, day] = dayInput.value.split('-').map(Number);
+  const value = new Date(Date.UTC(year, month - 1, day) - 86400000);
+  dayInput.value = value.toISOString().slice(0, 10);
+  dayInput.dispatchEvent(new Event('change'));
+}
+
 async function init() {
   const [auth, calendar, sheet] = await Promise.all([
     request('/api/auth/status'), request('/api/calendars').catch(() => ({ items: [] })),
@@ -325,7 +466,7 @@ async function init() {
   }
   if (sheet?.sheet_url) $('sheet-link').href = sheet.sheet_url;
   renderCalendars();
-  await Promise.allSettled([loadGoals(), loadEvents(), loadDrafts(), loadContext()]);
+  await Promise.allSettled([loadGoals(), loadEvents(), loadDrafts(), loadContext(), loadLearning()]);
 }
 $('event-preview').addEventListener('click', () => run(previewEvent));
 $('event-copy').addEventListener('click', () => run(() => copyText($('event-draft').value)));
@@ -346,5 +487,8 @@ dayInput.addEventListener('change', () => run(async () => {
   $('plan-results').replaceChildren();
   await Promise.allSettled([loadEvents(), loadDrafts(), loadContext()]);
 }));
+$('feedback-form').addEventListener('submit', ev => run(() => submitFeedback(ev)));
+$('feedback-yesterday').addEventListener('click', selectYesterday);
+$('learning-reload').addEventListener('click', () => run(loadLearning));
 $('reload').addEventListener('click', () => run(init));
 run(init);

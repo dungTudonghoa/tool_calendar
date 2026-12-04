@@ -19,6 +19,7 @@ from .context_builder import build_context
 from .data_pipeline import refresh_day
 from .database import connect, db_path, import_legacy_once
 from .suggestions import approved_count
+from .learning import context_lessons
 
 
 def main() -> None:
@@ -28,6 +29,7 @@ def main() -> None:
         p = sub.add_parser(command)
         p.add_argument("--day", required=True, type=date.fromisoformat)
     sub.add_parser("status")
+    sub.add_parser("learning")
     stage = sub.add_parser("stage")
     stage.add_argument("--file", required=True)
     args = parser.parse_args()
@@ -37,6 +39,8 @@ def main() -> None:
         output = build_context(args.day)
     elif args.operation == "drafts":
         output = {"items": list_drafts(args.day)}
+    elif args.operation == "learning":
+        output = context_lessons()
     elif args.operation == "status":
         with connect() as conn:
             migrated = import_legacy_once(conn)

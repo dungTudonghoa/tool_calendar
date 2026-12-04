@@ -77,3 +77,16 @@ There is no embeddings store or unlimited conversation history.
   rejects elapsed/occupied time and duplicates. User confirmation is separate.
 - SQLite is gitignored, 0600; legacy JSON remains untouched as backup.
   Never commit personal task data, event descriptions, OAuth tokens or sheets.
+
+
+## V4 feedback learning
+
+`learning.py` captures explicit user result/usefulness ratings, reconstructs
+deterministic learned patterns with a conservative >=3, >=75% success threshold,
+and exposes only validated top lessons to the Context Builder. The median of
+explicitly measured actual/planned time (minimum three samples per category)
+is a descriptive hint; approval/rejection frequency is preference evidence,
+not a guarantee of task importance. All feedback/history and controls reside
+in owner-only SQLite. No weights are trained and no Google write occurs during
+feedback. Previous proposal snapshots are preserved by `draft_initials`;
+a successful human-confirmed Calendar write is stored in `task_execution`.

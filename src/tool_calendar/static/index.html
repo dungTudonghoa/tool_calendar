@@ -4,20 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101d2e">
-  <title>Tool Calendar · Human-in-the-loop</title>
+  <title>Tool Calendar V4 · Learning Loop</title>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <div class="layout">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-icon">◈</span><span><strong>tool<span class="accent">calendar</span></strong><small>LOCAL WORKSPACE / V3</small></span></div>
+      <div class="brand"><span class="brand-icon">◈</span><span><strong>tool<span class="accent">calendar</span></strong><small>LOCAL WORKSPACE / V4</small></span></div>
       <p class="nav-caption">KHÔNG GIAN CÔNG VIỆC</p>
       <nav aria-label="Chức năng">
         <button type="button" class="nav-link active" data-tab="existing"><span>▦</span> Sự kiện đã có</button>
         <button type="button" class="nav-link" data-tab="planning"><span>✦</span> Lập kế hoạch mới</button>
         <button type="button" class="nav-link" data-tab="chatgpt"><span>◉</span> ChatGPT đề xuất <span class="count" id="draft-count">0</span></button>
         <button type="button" class="nav-link" data-tab="data"><span>▥</span> Dữ liệu &amp; Context</button>
+        <button type="button" class="nav-link" data-tab="learning"><span>↻</span> Vòng tự học</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="connection"><i id="connection-dot"></i><span id="connection-status">Đang kết nối Google…</span></div>
@@ -118,6 +119,51 @@
               <pre id="context-preview" class="json-preview">Chưa có context. Bấm “Đọc lại” để cập nhật.</pre>
             </article>
           </div>
+        </section>
+        <section data-panel="learning" class="workspace-panel" hidden>
+          <div class="section-heading"><p class="eyebrow">05 / HỌC TỪ KẾT QUẢ</p>
+            <h2>Vòng phản hồi: hôm nay tốt hơn hôm qua</h2>
+            <p>Đánh giá sau khi làm việc. Chỉ lưu vào SQLite; không tự ghi Calendar hoặc Sheets.</p>
+          </div>
+          <div class="two-col">
+            <article class="card">
+              <div class="card-head"><h3>Đánh giá sau công việc</h3>
+                <button id="feedback-yesterday" type="button" class="button small subtle">← Hôm qua</button></div>
+              <form id="feedback-form">
+                <label class="field">Sự kiện đã diễn ra trong ngày đang chọn
+                  <select id="feedback-event" required><option value="">Chọn sự kiện…</option></select></label>
+                <label class="field">Kết quả thực tế
+                  <select id="feedback-result"><option value="done">✓ Đã đạt</option>
+                  <option value="partial">◒ Đạt một phần</option><option value="notdone">○ Chưa đạt</option></select></label>
+                <label class="field">4 Todo đã giúp được bao nhiêu?
+                  <select id="feedback-quality"><option value="good">Phù hợp, hầu như không phải sửa</option>
+                  <option value="edited">Cần chỉnh một vài bước</option>
+                  <option value="poor">Chưa phù hợp</option></select></label>
+                <label class="field">Khó khăn chính
+                  <select id="feedback-reason"><option value="none">Không có</option>
+                  <option value="time">Ước lượng thiếu thời gian</option>
+                  <option value="context">Thiếu tài liệu / dữ liệu đầu vào</option>
+                  <option value="steps">Các bước chia chưa hợp lý</option>
+                  <option value="other">Nguyên nhân khác</option></select></label>
+                <label class="field">Thời gian thực tế (phút, không bắt buộc)
+                  <input id="feedback-minutes" type="number" min="0" max="1440" placeholder="Để trống nếu chưa đo"></label>
+                <button type="submit" class="button primary block">✓ Lưu đánh giá &amp; cập nhật kinh nghiệm</button>
+              </form>
+              <p class="footnote">Một sự kiện có một đánh giá mới nhất. Đánh giá lại sẽ thay bản trước; có thể xóa để hoàn tác.</p>
+            </article>
+            <article class="card">
+              <div class="card-head"><h3>Kinh nghiệm đã tích lũy</h3><button id="learning-reload" class="button small subtle" type="button">↻ Tải lại</button></div>
+              <div id="learning-summary" class="data-status">Chưa tải thống kê.</div>
+              <h3 class="sub-heading">Mẫu phân việc và độ tin cậy</h3>
+              <div id="learning-patterns" class="plan-results"></div>
+            </article>
+          </div>
+          <article class="card history-card">
+            <div class="card-head"><h3>Lịch sử đánh giá · có thể hoàn tác</h3></div>
+            <div id="learning-history" class="history-list"></div>
+            <h3 class="sub-heading">Lựa chọn đề xuất ChatGPT · có thể xóa tín hiệu học</h3>
+            <div id="learning-decisions" class="history-list"></div>
+          </article>
         </section>
       </main>
       <footer>Tool Calendar · Local-first · Human-in-the-loop · Google vẫn là nguồn dữ liệu gốc</footer>

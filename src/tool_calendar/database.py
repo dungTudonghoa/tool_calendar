@@ -61,6 +61,62 @@ CREATE TABLE IF NOT EXISTS ai_drafts (
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS drafts_by_day ON ai_drafts(day, status);
+CREATE TABLE IF NOT EXISTS task_execution (
+  id TEXT PRIMARY KEY,
+  calendar_id TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  approved_description TEXT NOT NULL DEFAULT '',
+  initial_description TEXT,
+  planned_minutes INTEGER,
+  source_draft_id TEXT,
+  recorded_at TEXT NOT NULL,
+  UNIQUE(calendar_id, event_id, day)
+);
+CREATE INDEX IF NOT EXISTS execution_by_day ON task_execution(day);
+CREATE TABLE IF NOT EXISTS task_feedback (
+  id TEXT PRIMARY KEY,
+  execution_id TEXT NOT NULL UNIQUE,
+  result TEXT NOT NULL CHECK(result IN ('done','partial','notdone')),
+  todo_quality TEXT NOT NULL CHECK(todo_quality IN ('good','edited','poor')),
+  reason TEXT NOT NULL CHECK(reason IN ('none','time','context','steps','other')),
+  actual_minutes INTEGER,
+  recorded_at TEXT NOT NULL,
+  FOREIGN KEY(execution_id) REFERENCES task_execution(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS learning_patterns (
+  fingerprint TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  steps_json TEXT NOT NULL,
+  example_title TEXT NOT NULL,
+  observed_count INTEGER NOT NULL DEFAULT 0,
+  positive_count INTEGER NOT NULL DEFAULT 0,
+  confidence TEXT NOT NULL,
+  disabled INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS draft_initials (
+  draft_id TEXT PRIMARY KEY,
+  initial_description TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS draft_decisions (
+  draft_id TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  title TEXT NOT NULL,
+  decision TEXT NOT NULL CHECK(decision IN ('approved','rejected')),
+  decided_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS learning_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL,
+  change_type TEXT NOT NULL,
+  subject_id TEXT NOT NULL,
+  detail_json TEXT NOT NULL
+);
 """
 
 

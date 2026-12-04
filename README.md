@@ -146,3 +146,39 @@ node --check src/tool_calendar/static/app.js  # optional development syntax chec
 Architecture and status: `docs/architect.md`, `docs/acceptance-report.md`.
 Existing React/Vite source remains in prior Git history; the branch contains
 only the vanilla web client.
+
+
+## V4 Learning Loop — results teach the next plan
+
+The **Vòng tự học** tab is a personal feedback engine. Click the app link on
+the Fedora computer: **http://127.0.0.1:8000/#learning**.
+
+1. Select the date of a **finished** Calendar event (use **Hôm qua**).
+2. Choose the event and rate **done / partial / not done** and how helpful the
+   4 Todo steps were; optionally enter actual measured minutes.
+3. The local SQLite DB updates evidence, time-estimation trends and reasons.
+4. After at least 3 genuinely evaluated comparable executions and >=75% both
+   successful & helpful, a pattern becomes a supported suggestion, still
+   requiring task-title similarity. Every pattern lists its evidence and can
+   be disabled. Ratings can be deleted or corrected; AI approval/rejection
+   learning signals can be removed.
+5. The **Context Builder** includes only concise validated lessons. Ask
+   ChatGPT Web through the already-connected Remote Desktop Commander to
+   plan the next day. Review its proposals on the website and explicitly
+   confirm any Google Calendar write.
+
+`python -m tool_calendar.bridge learning` prints a concise, machine-readable
+summary. The app does not retrain model weights or autonomously run ChatGPT Web.
+Using a historical approved Todo **without a later human result assessment**
+never counts as success. Missing Sheet efficiency is still unknown, not zero
+and not completion.
+
+**Click-to-use:** the existing Fedora user systemd web service is enabled;
+there is no terminal, npm or second GPT login required to open the web UI
+*after logging in to the Fedora desktop*. It listens on
+`127.0.0.1:8000`, so this link is local to Fedora; access from another
+computer would require a separately approved secure remote access mechanism.
+A Tool Calendar desktop/app-menu shortcut is installed on the Fedora user
+account, also opening the same link.
+
+Regression checklist and known limits: `docs/acceptance-v4.md`.

@@ -202,7 +202,14 @@ def task_template(goal: Goal, category: str) -> list[tuple[str, str]]:
 
 
 def choose_outline(goal: Goal) -> tuple[list[tuple[str, str]], str]:
-    """Use an approved near-match, otherwise use deterministic domain rules."""
+    """Prefer proven feedback patterns, then approved similar work, then rules."""
+    if "TOOL_CALENDAR_TODO_EXAMPLES" not in os.environ:
+        from .learning import suggest_learned
+        learned = suggest_learned(goal.title, goal.outcome)
+        if learned is not None:
+            actions, evidence = learned
+            return [(action, "Đã xác minh qua phản hồi") for action in actions], (
+                f"Bài học đã kiểm chứng ({evidence['positive']}/{evidence['observations']})")
     category = category_of(goal.title, goal.outcome)
     with _LOCK:
         candidates = _approved_examples()
