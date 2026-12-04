@@ -1,7 +1,7 @@
-import { CalendarDays, CheckCircle2, Clock3, RefreshCw, Sparkles } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock3, ExternalLink, RefreshCw, Sparkles } from 'lucide-react'
 import { type CalendarEvent, type CalendarInfo, type EnrichPreview } from '../api'
 import { dayHeading, timeVN } from '../date'
-import { Empty, Heading } from '../components/Heading'
+import { Empty } from '../components/Heading'
 import { useCalendarEvents, useEnrichEvent } from '../hooks/useCalendarEvents'
 import type { Notice } from '../hooks/useWorkspace'
 
@@ -48,7 +48,9 @@ function ExistingEventEditor({ event, day, enrichment }: {
     description="Bạn sẽ xem trước checklist và có thể chỉnh sửa trước khi ghi." />
   return <>
     <div className="event-selected"><small>SỰ KIỆN ĐÃ CHỌN</small>
-      <strong>{event.summary}</strong><span>{dayHeading(day)}</span></div>
+      <strong>{event.summary}</strong><span>{dayHeading(day)}</span>
+      {event.url && <a className="event-open" href={event.url} target="_blank" rel="noopener noreferrer">
+        Mở trong Google Calendar <ExternalLink size={13} /></a>}</div>
     <label className="field-label">Đầu ra cần đạt
       <textarea rows={3} maxLength={450} value={enrichment.outcome}
         onChange={(e) => enrichment.setOutcome(e.target.value)} /></label>
@@ -66,8 +68,8 @@ export function EventsPage({ calendars, connected, calendarId, setCalendarId,
   const selectedEvent = source.events.find((event) => event.id === source.selected)
   const enrichment = useEnrichEvent(calendarId, selectedEvent, useAI, notify, source.refresh)
   return <>
-    <Heading eyebrow="Nâng cấp sự kiện" title="SMART cho sự kiện"
-      description="Chia sự kiện có sẵn thành 4 TODO, giữ nguyên lịch hẹn và ghi chú khác." />
+    <div className="section-intro"><span className="eyebrow">ĐỀ XUẤT CHO LỊCH CÓ SẴN</span>
+      <h2>Chọn sự kiện và tạo 4 bước SMART</h2><p>Chỉ cập nhật phần mô tả sự kiện khi bạn xác nhận.</p></div>
     {!connected || !calendarId ? <Empty title="Kết nối Google Calendar"
       description="Đăng nhập Google để đọc sự kiện và bổ sung checklist SMART."
       action={<button className="btn primary" onClick={() =>

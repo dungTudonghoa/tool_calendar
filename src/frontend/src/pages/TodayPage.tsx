@@ -1,7 +1,7 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Plus, Sparkles, Target } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react'
 import type { CalendarInfo, Goal, PlanInput } from '../api'
-import { dayHeading, minutesLabel, shiftDay, todayVN } from '../date'
-import { Empty, Heading } from '../components/Heading'
+import { dayHeading, shiftDay, todayVN } from '../date'
+import { Empty } from '../components/Heading'
 import { ProposalCard } from '../components/ProposalCard'
 import { usePlanner } from '../hooks/usePlanner'
 import type { Notice } from '../hooks/useWorkspace'
@@ -22,17 +22,6 @@ function DateBar({ input, change }: Pick<Props, 'input' | 'change'>) {
         value={input.day} onChange={(e) => setDay(e.target.value || todayVN())} />
       <button aria-label="Ngày sau" onClick={() => setDay(shiftDay(input.day, 1))}>
         <ChevronRight size={18} /></button><button onClick={() => setDay(todayVN())}>Hôm nay</button></div>
-  </div>
-}
-function Stats({ goals, planned, minutes }: { goals: number; planned: number | null; minutes: number }) {
-  return <div className="stat-grid">
-    <article><span className="stat-icon purple"><Target size={20} /></span>
-      <b>{goals}</b><strong>Công việc đang theo dõi</strong><small>Mục tiêu đang hoạt động</small></article>
-    <article><span className="stat-icon blue"><CalendarDays size={20} /></span>
-      <b>{planned ?? '—'}</b><strong>Đề xuất trong ngày</strong><small>Đã phân bổ thời gian</small></article>
-    <article><span className="stat-icon orange"><Clock3 size={20} /></span>
-      <b>{planned === null ? '—' : minutesLabel(minutes)}</b>
-      <strong>Thời gian tập trung</strong><small>Tổng thời lượng công việc</small></article>
   </div>
 }
 function PlanningPanel({ input, change, generate, loading, count, aiAvailable, connected }: {
@@ -101,13 +90,9 @@ export function TodayPage({ goals, calendars, connected, aiAvailable, input,
   change, addGoal, notify }: Props) {
   const planner = usePlanner(input, notify)
   const active = goals.filter((goal) => goal.active)
-  const minutes = planner.plan?.items.reduce((total, p) => total + p.goal.estimated_minutes, 0) ?? 0
   return <>
-    <Heading eyebrow="Kế hoạch thông minh" title="Hôm nay, mình làm gì?"
-      description="Biến mục tiêu lớn thành những bước nhỏ rõ ràng và có thể hoàn thành."
-      action={<button className="btn primary" onClick={addGoal}><Plus size={17} /> Thêm công việc</button>} />
+    <div className="section-intro"><span className="eyebrow">LỊCH CÔNG VIỆC MỚI</span><h2>Tìm khung giờ trống cho mục tiêu</h2><p>Tạo đề xuất, xem trước và chỉ ghi vào Calendar khi bạn xác nhận.</p></div>
     <DateBar input={input} change={change} />
-    <Stats goals={active.length} planned={planner.plan?.items.length ?? null} minutes={minutes} />
     <div className="dashboard-grid">
       <PlanningPanel input={input} change={change} generate={() => void planner.generate()}
         loading={planner.generating} count={active.length} aiAvailable={aiAvailable} connected={connected} />

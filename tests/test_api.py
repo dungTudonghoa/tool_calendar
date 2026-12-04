@@ -66,3 +66,20 @@ def test_calendar_write_needs_oauth():
             "description": "text",
         })
         assert result.status_code == 401
+
+
+def test_sheets_status_is_read_only_and_does_not_assume_timer_active():
+    with tempfile.TemporaryDirectory() as folder:
+        state_path = Path(folder) / "sync.json"
+        with (patch.dict("os.environ", {
+            "TOOL_CALENDAR_SPREADSHEET_ID": "example_private_id",
+            "TOOL_CALENDAR_SHEET_GID": "1646448437",
+            "TOOL_CALENDAR_SYNC_STATE": str(state_path),
+        })):
+            result = client.get("/api/sheets/status")
+            assert result.status_code == 200
+            assert result.json()["configured"] is True
+            assert result.json()["last_synced_date"] is None
+            assert result.json()["sheet_url"].endswith("#gid=1646448437")
+            state_path.write_text('{"last_synced_date": "2026-12-04"}', encoding="utf-8")
+            assert client.get("/api/sheets/status").json()["last_synced_date"] == "2026-12-04"

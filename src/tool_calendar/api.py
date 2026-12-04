@@ -1,4 +1,4 @@
-"""Local FastAPI backend for React dashboard.
+"""Local FastAPI backend for a one-page Google Calendar companion.
 
 Start with:
     uvicorn tool_calendar.api:app --host 127.0.0.1 --port 8000
@@ -6,7 +6,9 @@ This is a single-user localhost application, not an Internet-facing service.
 """
 from __future__ import annotations
 
+import json
 import os
+import re
 import secrets
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -126,6 +128,27 @@ def health() -> dict[str, Any]:
         "timezone": TIME_ZONE.key,
         "ai_available": bool(os.environ.get("OPENAI_API_KEY")),
         "version": "0.2.0",
+    }
+
+
+@app.get("/api/sheets/status")
+def sheets_status() -> dict[str, Any]:
+    """Read-only status. A configured destination does NOT prove the timer is enabled."""
+    sheet_id = os.environ.get("TOOL_CALENDAR_SPREADSHEET_ID", "").strip()
+    gid = os.environ.get("TOOL_CALENDAR_SHEET_GID", "1646448437").strip()
+    valid = bool(re.fullmatch(r"[A-Za-z0-9_-]+", sheet_id) and gid.isdigit())
+    link = f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit#gid={gid}" if valid else None
+    state_path = Path(os.environ.get("TOOL_CALENDAR_SYNC_STATE", "data/sheets_sync_state.json"))
+    last_synced = None
+    if state_path.is_file():
+        try:
+            marker = json.loads(state_path.read_text(encoding="utf-8"))
+            last_synced = date.fromisoformat(marker["last_synced_date"]).isoformat()
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return {
+        "configured": bool(link), "sheet_url": link,
+        "last_synced_date": last_synced, "schedule": "00:10 Asia/Ho_Chi_Minh",
     }
 
 

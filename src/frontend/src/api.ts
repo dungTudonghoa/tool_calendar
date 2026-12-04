@@ -57,6 +57,13 @@ export type PlanResponse = {
   busy_calendars_checked: string[]
 }
 
+export type SheetsStatus = {
+  configured: boolean
+  sheet_url: string | null
+  last_synced_date: string | null
+  schedule: string
+}
+
 export type CalendarEvent = {
   id: string
   summary: string
@@ -99,6 +106,7 @@ const post = <T>(path: string, body: unknown) =>
 export const api = {
   health: () => request<{ ok: boolean; timezone: string; ai_available: boolean; version: string }>('/api/health'),
   auth: () => request<{ connected: boolean }>('/api/auth/status'),
+  sheetsStatus: () => request<SheetsStatus>('/api/sheets/status'),
   calendars: () => request<{ items: CalendarInfo[] }>('/api/calendars'),
   goals: () => request<{ items: Goal[] }>('/api/goals'),
   addGoal: (goal: GoalInput) => post<Goal>('/api/goals', goal),
