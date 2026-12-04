@@ -24,7 +24,7 @@ from .google_calendar import CONFIG_DIR, SCOPES, get_service, list_calendars, li
 SPREADSHEET_ID = os.getenv("TOOL_CALENDAR_SPREADSHEET_ID", "")
 TARGET_TAB = "Tháng 12 (2026)"
 TARGET_SHEET_ID = int(os.getenv("TOOL_CALENDAR_SHEET_GID", "1646448437"))
-INITIAL_DATE = date(2026, 12, 4)
+INITIAL_DATE = date(2026, 12, 3)
 STATE_PATH = Path(os.environ.get("TOOL_CALENDAR_SYNC_STATE", "data/sheets_sync_state.json"))
 
 
@@ -161,7 +161,7 @@ def build_requests(entries: list[LogEntry], start_row: int, grid_rows: int) -> l
             "range": {"sheetId": TARGET_SHEET_ID, "startRowIndex": start_row - 1,
                       "endRowIndex": start_row - 1 + len(entries),
                       "startColumnIndex": 2, "endColumnIndex": 3},
-            "cell": {"userEnteredFormat": {"numberFormat": {"type": "DATE", "pattern": "d/m/yyyy"}}},
+            "cell": {"userEnteredFormat": {"numberFormat": {"type": "DATE", "pattern": "dd/MM/yyyy"}}},
             "fields": "userEnteredFormat.numberFormat",
         }},
     ])
@@ -199,6 +199,11 @@ def write_last_synced(path: Path, day: date) -> None:
     write_private_text(path, json.dumps({"last_synced_date": day.isoformat()}) + "\n")
 
 
+def completed_day(today: date) -> date:
+    """Only report on fully completed local days (D-1)."""
+    return today - timedelta(days=1)
+
+
 def dates_to_sync(last_synced: date | None, until: date,
                   first: date = INITIAL_DATE) -> list[date]:
     start = max(first, last_synced + timedelta(days=1)) if last_synced else first
@@ -215,7 +220,7 @@ def main() -> None:
     parser.add_argument("--apply", action="store_true", help="Cho phép ghi vào Google Sheets")
     args = parser.parse_args()
     today = datetime.now(TIME_ZONE).date()
-    until = args.date or today - timedelta(days=1)
+    until = args.date or completed_day(today)
     if until >= today:
         parser.error("Chỉ chốt ngày đã kết thúc; không chốt ngày hôm nay hoặc tương lai.")
     calendar = get_service(interactive=False)

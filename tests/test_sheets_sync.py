@@ -4,7 +4,7 @@ from unittest import TestCase
 from zoneinfo import ZoneInfo
 
 from tool_calendar.sheets_sync import (
-    LogEntry, append_start_row, build_requests, dates_to_sync, event_log,
+    LogEntry, append_start_row, build_requests, completed_day, dates_to_sync, event_log,
     sheet_serial,
 )
 
@@ -40,6 +40,15 @@ class SheetSyncTests(TestCase):
         )
         self.assertEqual(dates_to_sync(date(2026, 12, 31), date(2027, 1, 2)), [])
 
+    def test_bootstrap_third_december_and_next_day_cutoff(self):
+        self.assertEqual(completed_day(date(2026, 12, 4)), date(2026, 12, 3))
+        self.assertEqual(completed_day(date(2026, 12, 5)), date(2026, 12, 4))
+        self.assertEqual(dates_to_sync(None, completed_day(date(2026, 12, 4))),
+                         [date(2026, 12, 3)])
+        self.assertEqual(dates_to_sync(date(2026, 12, 3),
+                                       completed_day(date(2026, 12, 5))),
+                         [date(2026, 12, 4)])
+
     def test_only_write_a_to_d_and_f_to_h(self):
         entry = LogEntry("abc", "Review", date(2026, 12, 4), 45, "sync_key=abc")
         actions = build_requests([entry], 21, 998)
@@ -49,6 +58,7 @@ class SheetSyncTests(TestCase):
         self.assertEqual(len(first["updateCells"]["rows"][0]["values"]), 4)
         self.assertEqual(len(second["updateCells"]["rows"][0]["values"]), 3)
         self.assertEqual(format_request["repeatCell"]["range"]["startColumnIndex"], 2)
+        self.assertEqual(format_request["repeatCell"]["cell"]["userEnteredFormat"]["numberFormat"]["pattern"], "dd/MM/yyyy")
         self.assertEqual(first["updateCells"]["rows"][0]["values"][2]["userEnteredValue"]["numberValue"], sheet_serial(date(2026, 12, 4)))
         self.assertIn('IF(E21=""', second["updateCells"]["rows"][0]["values"][0]["userEnteredValue"]["formulaValue"])
 
