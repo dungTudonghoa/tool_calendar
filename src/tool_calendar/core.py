@@ -14,7 +14,7 @@ END = "[TOOL_CALENDAR:SMART:END]"
 MANAGED_BLOCK = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.S)
 # New descriptions have no visible markers; only replace an exact trailing
 # Kq/Todo section to avoid erasing unrelated notes.
-PLAIN_BLOCK = re.compile(r"(?m)^Kq:[^\\n]*\\nTodo:\\n(?:- [^\\n]+\\n){3}- [^\\n]+\\s*\\Z")
+PLAIN_BLOCK = re.compile(r"(?m)^Kq:[^\n]*\nTodo:\n(?:- [^\n]+\n){3}- [^\n]+\s*\Z")
 
 
 @dataclass(frozen=True)
