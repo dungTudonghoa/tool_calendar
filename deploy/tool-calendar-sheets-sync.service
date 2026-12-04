@@ -1,0 +1,12 @@
+[Unit]
+Description=Tool Calendar - sync yesterday's Google Calendar Tasks to December 2026 Google Sheet
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Replace placeholder using absolute path in the deployment instructions.
+WorkingDirectory=__PROJECT_DIR__
+ExecStart=__PROJECT_DIR__/.venv/bin/python -m tool_calendar.sheets_sync --apply
+StandardOutput=journal
+StandardError=journal
