@@ -316,6 +316,35 @@ async function refreshData() {
   await loadContext();
   alertUser('Đã đọc và lưu dữ liệu vào SQLite. Không có thao tác ghi Google.');
 }
+async function startDay() {
+  if (!state.connected) throw new Error('Hãy kết nối tài khoản Google trước.');
+  $('start-day').disabled = true;
+  try {
+    const report = await post('/api/data/refresh', { day: dayInput.value });
+    await Promise.all([loadEvents(), loadGoals(), loadContext(), loadDrafts(), loadLearning()]);
+    window.location.hash = 'existing';
+    tab('existing');
+    const warning = report.sheet?.date_locale_mismatches_inferred ?
+      ' Có cảnh báo định dạng ngày Google Sheets, xem tab Dữ liệu.' : '';
+    alertUser('Đã đọc ' + report.calendar.events_cached +
+      ' sự kiện và ' + (report.sheet?.rows_cached ?? 0) +
+      ' dòng Sheets. Chọn việc cần làm hoặc dùng ChatGPT đề xuất.' + warning);
+  } finally {
+    $('start-day').disabled = false;
+  }
+}
+
+async function copyAiPrompt() {
+  const prompt = 'Dùng Remote Desktop Commander trên Fedora, trong repo ' +
+    'tool_calendar, chạy bridge refresh và bridge context cho ngày ' +
+    dayInput.value + '. Đọc cả learning lessons trong context, ' +
+    'chọn tối đa 3 công việc có căn cứ, chia mỗi việc thành đúng 4 Todo ngắn, ' +
+    'rồi dùng bridge stage lưu thành bản nháp chờ tôi duyệt trên Tool Calendar. ' +
+    'Không tự sửa Google Calendar hoặc Google Sheets. ' +
+    'Nêu rõ nguồn dữ liệu thiếu và mọi cảnh báo chất lượng.';
+  await copyText(prompt);
+}
+
 function renderFeedbackChoices() {
   const box = $('feedback-event');
   if (!box) return;
@@ -487,6 +516,8 @@ dayInput.addEventListener('change', () => run(async () => {
   $('plan-results').replaceChildren();
   await Promise.allSettled([loadEvents(), loadDrafts(), loadContext()]);
 }));
+$('start-day').addEventListener('click', () => run(startDay));
+$('copy-ai-prompt').addEventListener('click', () => run(copyAiPrompt));
 $('feedback-form').addEventListener('submit', ev => run(() => submitFeedback(ev)));
 $('feedback-yesterday').addEventListener('click', selectYesterday);
 $('learning-reload').addEventListener('click', () => run(loadLearning));

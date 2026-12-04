@@ -45,3 +45,32 @@ Branch: `feat/learning-loop-v1` (to be reviewed; no automatic merge into main).
    stage up to three tailored tasks. Review drafts before any Calendar write.
 
 This is feedback-based learning, NOT fine-tuning of ChatGPT weights.
+
+
+## Post-deployment verification — Fedora production URL
+
+- Date: 2026-12-04 (Asia/Ho_Chi_Minh).
+- Git branch deployed: `feat/learning-loop-v1`.
+- `http://127.0.0.1:8000/`: HTTP 200, `LOCAL WORKSPACE / V4`.
+- `/api/health`: version `0.4.0`, ok=true.
+- `/api/auth/status`: Google OAuth connected=true.
+- `/api/learning/summary`: HTTP 200; 0 actual feedback, 0 validated
+  patterns; no synthetic user ratings stored on the production database.
+- `/api/data/context`: HTTP 200; includes the new bounded learning summary.
+- Existing AI draft from the previous version: still present.
+- Google Sheets nightly timer: active. Existing Sheet writer unmodified.
+- CSRF: direct POST without custom header returns HTTP 403.
+- Local SQLite: file mode 0600, gitignored; no personal database committed.
+- `tool-calendar-web.service`: enabled + active under Fedora user systemd.
+- Desktop menu shortcut: `~/.local/share/applications/tool-calendar.desktop`.
+- GitHub PR #3: draft, targeting `feat/daily-smart-planner`; CI checks
+  passed for initial feature commit.
+- New **Bắt đầu ngày** UI action only READS Google and refreshes the local
+  context; **Sao chép yêu cầu cho ChatGPT** prepares the on-demand Remote
+  Desktop request, without an AI API or a second GPT login.
+
+The app is **one click to open and use locally on the Fedora workstation**,
+not a public Internet-hosted website. A separate secure remote-access product
+would be needed to open this localhost URL from another computer. Systemd
+user services start when the user logs in; `loginctl` reported
+`Linger=no`, so background uptime without a login session is not guaranteed.

@@ -187,6 +187,9 @@ def test_vanilla_assets_served_without_react_or_vite():
     assert "<html lang=\"vi\">" in home.text
     assert 'src="/app.js"' in home.text
     assert "react-dom" not in home.text.lower()
+    assert 'id="start-day"' in home.text
+    assert 'id="copy-ai-prompt"' in home.text
+    assert 'id="feedback-form"' in home.text
     js = client.get("/app.js")
     css = client.get("/style.css")
     assert js.status_code == css.status_code == 200

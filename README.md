@@ -182,3 +182,23 @@ A Tool Calendar desktop/app-menu shortcut is installed on the Fedora user
 account, also opening the same link.
 
 Regression checklist and known limits: `docs/acceptance-v4.md`.
+
+
+### Shortest morning workflow (no terminal)
+
+1. Click `http://127.0.0.1:8000/` on the Fedora computer or launch
+   **Tool Calendar** from the Fedora application menu.
+2. Click **Bắt đầu ngày** to READ Google Calendar/Sheet and update the local
+   context. This does not modify Google.
+3. Use the **ChatGPT đề xuất** tab's **Sao chép yêu cầu cho ChatGPT** button,
+   paste into the already connected ChatGPT Web conversation and ask it to
+   stage up to three plans. Return to the app, click **Tải các đề xuất**, edit
+   four Todo lines and explicitly approve anything you choose.
+4. After work (or the next morning), open **Vòng tự học**, choose the finished
+   event and record a quick evaluation. This refreshes future recommendations
+   without retraining ChatGPT model weights.
+
+A user's browser session cannot be invoked automatically as a model API by
+vanilla JavaScript; only the authorized ChatGPT Web/Remote Desktop workflow
+performs reasoning. The fallback task-specific local template still works
+without ChatGPT.

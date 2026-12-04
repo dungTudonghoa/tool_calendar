@@ -33,6 +33,7 @@
         <div class="top-controls">
           <label for="day-input">Ngày <input id="day-input" type="date"></label>
           <label for="calendar-select">Lịch <select id="calendar-select" aria-label="Lịch Google"></select></label>
+          <button id="start-day" class="button primary" type="button">▶ Bắt đầu ngày</button>
           <button id="reload" class="button subtle" type="button">↻ Làm mới</button>
         </div>
       </header>
@@ -98,7 +99,9 @@
         <section data-panel="chatgpt" class="workspace-panel" hidden>
           <div class="section-heading"><p class="eyebrow">03 / AI ĐIỀU PHỐI</p><h2>ChatGPT đề xuất — bạn quyết định</h2><p>ChatGPT Web dùng Remote Desktop Commander để đọc context và chuyển đề xuất về đây. Không cần đăng nhập ChatGPT trong website.</p></div>
           <div class="card info-card"><strong>Luồng đề xuất</strong><p>Trong ChatGPT, yêu cầu: “Đọc context Tool Calendar hôm nay qua Remote Desktop Commander, ưu tiên tối đa 3 việc, mỗi việc 4 Todo, và gửi bản nháp vào Tool Calendar.”</p>
-            <div class="actions"><button id="refresh-drafts" class="button subtle" type="button">↻ Tải các đề xuất</button><a class="button subtle" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Mở ChatGPT Web ↗</a></div>
+            <div class="actions"><button id="refresh-drafts" class="button subtle" type="button">↻ Tải các đề xuất</button>
+              <button id="copy-ai-prompt" class="button primary" type="button">Sao chép yêu cầu cho ChatGPT</button>
+              <a class="button subtle" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Mở ChatGPT Web ↗</a></div>
           </div>
           <div id="drafts-list" class="draft-list"><p class="muted">Chưa có đề xuất từ ChatGPT.</p></div>
         </section>
