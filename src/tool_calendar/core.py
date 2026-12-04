@@ -131,7 +131,7 @@ def valid_todo_description(text: str) -> bool:
     """A manually edited draft must still contain four non-empty bullets."""
     lines = text.strip().splitlines()
     return (
-        len(lines) == 6 and lines[0].startswith("Kq:")
+        len(lines) == 6 and lines[0].startswith("Kq:") and lines[0][3:].strip()
         and lines[1] == "Todo:"
         and all(line.startswith("- ") and line[2:].strip() for line in lines[2:])
     )

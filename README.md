@@ -119,3 +119,21 @@ four editable `- ` bullet lines. Detailed timing and measurable deliverables
 stay in the internal planner; legacy long SMART sections are replaced
 when the user explicitly updates that event. The app never changes existing
 Google Calendar events automatically.
+
+## Personalised free TODO suggestions
+
+Without an API key, the app selects short four-step templates for debugging,
+Calendar/Sheets syncing, slide preparation, studying, research, data analysis,
+software, writing and planning. If a job looks similar to one already approved,
+it reuses the four steps from the approved example (strict lexical matching;
+not machine learning). The suggestion source is shown on the web.
+
+Only **confirmed Calendar writes** and an explicit **Ghi nhớ mẫu** click store
+an example. A preview, copy action or merely reading the Calendar does not.
+Approved samples remain **only on the user's machine**, in gitignored
+`data/todo_examples.json` (mode 0600), up to 100 examples; deleting that file
+clears the learned templates. Old Calendar descriptions are never scanned
+for training. A suggestion is always editable and never auto-committed.
+
+A future optional Ollama local model may improve unusual tasks; **it is not
+installed or used by this feature**, and no paid AI API is required.

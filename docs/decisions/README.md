@@ -12,3 +12,5 @@ Use the format **Status / Context / Decision / Consequences** for any new ADR. P
 - [0006](0006-loopback-security.md): Loopback web security, CSRF, OAuth PKCE and private token writes.
 
 - [0007](0007-short-calendar-todos.md): Minimal Kq/Todo descriptions; legacy migration.
+
+- [0008](0008-local-personalized-todos.md): Free task-type rules and explicitly approved private examples.

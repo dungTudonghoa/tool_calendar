@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react'
-import type { CalendarInfo, Goal, PlanInput } from '../api'
+import { api, type CalendarInfo, type Goal, type PlanInput } from '../api'
 import { dayHeading, shiftDay, todayVN } from '../date'
 import { Empty } from '../components/Heading'
 import { ProposalCard } from '../components/ProposalCard'
@@ -118,6 +118,11 @@ export function TodayPage({ goals, calendars, connected, aiAvailable, input,
           connected={connected && !!input.target_calendar_id}
           onCopy={() => void copyCalendarText(planner.drafts[proposal.goal.id] ?? proposal.description)
             .then(() => notify('Đã sao chép Kq và 4 Todo. Hãy dán vào mô tả sự kiện Google Calendar.'))
+            .catch((error) => notify((error as Error).message, 'error'))}
+          onRemember={() => void api.rememberTodo({
+            title: proposal.goal.title,
+            description: planner.drafts[proposal.goal.id] ?? proposal.description,
+          }).then(() => notify('Đã ghi nhớ mẫu trên máy; không ghi Google Calendar.'))
             .catch((error) => notify((error as Error).message, 'error'))}
           onSave={() => void planner.save(proposal)} />)}</div>}
   </>

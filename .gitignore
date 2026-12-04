@@ -26,3 +26,6 @@ node_modules/
 
 # Interrupted atomic private writes must never enter commits
 **/.*.tmp
+
+# User-approved private task examples; never upload to GitHub
+data/todo_examples.json

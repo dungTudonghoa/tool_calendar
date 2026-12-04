@@ -38,6 +38,7 @@ export type Proposal = {
   end: string
   steps: SmartStep[]
   description: string
+  suggestion_source?: string
 }
 
 export type PlanInput = {
@@ -75,6 +76,7 @@ export type CalendarEvent = {
 }
 
 export type EnrichPreview = {
+  suggestion_source?: string
   block: string
   expected_description: string
   summary: string
@@ -131,6 +133,8 @@ export const api = {
   events: (calendarId: string, day: string) => request<{ items: CalendarEvent[] }>(
     '/api/calendar/events?calendar_id=' + encodeURIComponent(calendarId) + '&day=' + encodeURIComponent(day),
   ),
+  rememberTodo: (body: { title: string; description: string }) =>
+    post<{ saved: boolean }>('/api/suggestions/remember', body),
   previewEnrich: (body: { calendar_id: string; event_id: string; outcome: string; use_ai: boolean }) =>
     post<EnrichPreview>('/api/calendar/enrich-preview', body),
   applyEnrich: (body: { calendar_id: string; event_id: string; expected_description: string; block: string }) =>

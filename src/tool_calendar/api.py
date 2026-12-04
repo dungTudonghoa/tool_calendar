@@ -25,6 +25,7 @@ from .private_files import write_private_text
 from .security import security_headers
 
 from .ai import suggest_four_steps
+from .suggestions import approved_count, choose_outline, remember_approved
 from .core import (
     TIME_ZONE, Goal, busy_periods, event_marker,
     plan_day, proposal_for, todo_description, valid_todo_description,
@@ -84,6 +85,11 @@ class EnrichPreview(BaseModel):
     event_id: str = Field(min_length=1)
     outcome: str = Field(min_length=1, max_length=450)
     use_ai: bool = False
+
+
+class RememberTodo(BaseModel):
+    title: str = Field(min_length=1, max_length=180)
+    description: str = Field(min_length=1, max_length=16000)
 
 
 class EnrichApply(BaseModel):
@@ -322,14 +328,15 @@ def generate_plan(payload: PlanInput) -> dict[str, Any]:
             now=datetime.now(TIME_ZONE), start_hour=payload.start_hour,
             end_hour=payload.end_hour, max_goals=payload.max_goals,
         )
-        if payload.use_ai:
-            if not os.environ.get("OPENAI_API_KEY"):
-                raise ValueError("Chưa cấu hình AI API key.")
-            plans = [
-                proposal_for(p.goal, p.start, suggest_four_steps(p.goal)) for p in plans
-            ]
+        if payload.use_ai and not os.environ.get("OPENAI_API_KEY"):
+            raise ValueError("Chưa cấu hình AI API key.")
+        items = []
+        for plan in plans:
+            outline, source = (suggest_four_steps(plan.goal), "AI") if payload.use_ai else choose_outline(plan.goal)
+            updated = proposal_for(plan.goal, plan.start, outline)
+            items.append({**proposal_dict(updated), "suggestion_source": source})
         return {
-            "items": [proposal_dict(p) for p in plans],
+            "items": items,
             "skipped": skipped,
             "calendar_connected": service is not None,
             "busy_calendars_checked": busy_ids if service is not None else [],
@@ -368,7 +375,14 @@ def save_event(payload: EventCreate) -> dict[str, Any]:
                 detail="Khung giờ vừa bị chiếm. Hãy tạo lại đề xuất.",
             )
         event = create_proposal(service, payload.calendar_id, p, payload.description)
+        # The Calendar write succeeded; failure to persist a private example
+        # must never turn a successful event creation into a retryable error.
+        try:
+            learned = remember_approved(goal.title, payload.description)
+        except (OSError, ValueError):
+            learned = False
         return {
+            "learned": learned,
             "id": event.get("id"),
             "url": event.get("htmlLink"),
             "summary": event.get("summary"),
@@ -420,9 +434,10 @@ def enrich_preview(payload: EnrichPreview) -> dict[str, Any]:
             title=event.get("summary") or "Công việc",
             outcome=payload.outcome, estimated_minutes=minutes,
         )
-        outline = suggest_four_steps(goal) if payload.use_ai else None
+        outline, source = (suggest_four_steps(goal), "AI") if payload.use_ai else choose_outline(goal)
         proposal = proposal_for(goal, start, outline)
         return {
+            "suggestion_source": source,
             "block": todo_description(proposal),
             "expected_description": event.get("description") or "",
             "summary": goal.title, "start": start.isoformat(),
@@ -445,7 +460,29 @@ def apply_enrich(payload: EnrichApply) -> dict[str, Any]:
             service, payload.calendar_id, payload.event_id,
             payload.block, payload.expected_description,
         )
-        return {"updated": True, "url": event.get("htmlLink")}
+        try:
+            learned = remember_approved(event.get("summary") or "", payload.block)
+        except (OSError, ValueError):
+            learned = False
+        return {"updated": True, "learned": learned, "url": event.get("htmlLink")}
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+
+@app.get("/api/suggestions/status")
+def suggestions_status() -> dict[str, int]:
+    try:
+        return {"approved_examples": approved_count()}
+    except (OSError, ValueError):
+        return {"approved_examples": 0}
+
+
+@app.post("/api/suggestions/remember")
+def remember_todo(payload: RememberTodo) -> dict[str, bool]:
+    """Explicitly save a manually copied/reviewed template; no Google write."""
+    try:
+        return {"saved": remember_approved(payload.title, payload.description)}
     except Exception as exc:
         raise api_error(exc) from exc
 

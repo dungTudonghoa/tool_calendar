@@ -49,6 +49,15 @@ export function useEnrichEvent(calendarId: string, event: CalendarEvent | undefi
     } catch (error) { notify((error as Error).message, 'error') }
     finally { setBusy(false) }
   }
+  const remember = async () => {
+    if (!event || !preview) return
+    setBusy(true)
+    try {
+      await api.rememberTodo({ title: event.summary, description: draft })
+      notify('Đã ghi nhớ mẫu 4 Todo trên máy này; không thay đổi Google Calendar.')
+    } catch (error) { notify((error as Error).message, 'error') }
+    finally { setBusy(false) }
+  }
   const apply = async () => {
     if (!event || !preview) return
     setBusy(true)
@@ -63,5 +72,5 @@ export function useEnrichEvent(calendarId: string, event: CalendarEvent | undefi
     } catch (error) { notify((error as Error).message, 'error') }
     finally { setBusy(false) }
   }
-  return { outcome, setOutcome, preview, draft, setDraft, busy, prepare, apply }
+  return { outcome, setOutcome, preview, draft, setDraft, busy, prepare, remember, apply }
 }

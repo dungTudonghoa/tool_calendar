@@ -46,3 +46,13 @@ Users store major tasks across Google Calendar but lack a consistent daily metho
 ## Definition of done
 
 Code moved under `src/`, documented architecture and ADRs, stable import/build paths, tests added for affected behavior, no Streamlit, reviewable PR. Human confirmation is needed for production Calendar operations.
+
+## Offline personalized recommendations (2026-12-04)
+
+- R-15: Classify a task by title and outcome; suggest exactly four short
+  domain-specific actions without AI or network calls.
+- R-16: Reuse four human-approved steps only for closely matching work.
+- R-17: Learn only from confirmed Calendar writes or an explicit `Ghi nhớ mẫu`
+  action; never scrape events or learn from previews.
+- R-18: Store at most 100 approved examples locally in gitignored private JSON;
+  preserve a simple way to reset examples and never send them to GitHub.

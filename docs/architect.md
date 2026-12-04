@@ -88,3 +88,18 @@ The `src/tool_calendar/sheets_sync.py` CLI is a separate write path from the int
 - Events from multiple selected calendars may block proposals.
 - There is no gRPC transport; see `docs/api.md` and ADR 0003.
 - A text checkbox in Calendar description is **not** an actionable Google Tasks item.
+
+## Offline recommendation + approved-example memory
+
+`suggestions.py` classifies titles and results into fixed task groups and
+returns four concise task-specific steps. It then checks only the **explicitly
+approved** examples kept in `data/todo_examples.json` (private, gitignored).
+The nearest example must pass a conservative lexical similarity threshold;
+otherwise a deterministic group-specific template is used. No embeddings,
+cloud calls, or background collection of Calendar descriptions occur.
+
+Only a confirmed Calendar create/update or the separate user-clicked
+`POST /api/suggestions/remember` records a sample; preview is read-only.
+Example persistence errors after an already-successful Google write do not
+cause a false Calendar-write failure. The built-in AI API remains optional
+and disabled in the one-screen frontend.

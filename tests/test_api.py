@@ -144,3 +144,22 @@ def test_enrich_rejects_short_format_missing_bullets():
             "block": "Kq: demo\nTodo:\n- one",
         })
         assert result.status_code == 400
+
+
+
+def test_approved_example_manual_endpoint_is_explicit_and_local():
+    import json
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "examples.json"
+        with patch.dict("os.environ", {"TOOL_CALENDAR_TODO_EXAMPLES": str(path)}):
+            draft = "Kq: Bản slide\nTodo:\n- Chốt dàn ý\n- Gom hình\n- Dựng slide\n- Review"
+            assert not path.exists()
+            status = client.get("/api/suggestions/status")
+            assert status.json()["approved_examples"] == 0
+            saved = client.post("/api/suggestions/remember", json={
+                "title": "Slide báo cáo", "description": draft
+            })
+            assert saved.status_code == 200, saved.text
+            assert saved.json()["saved"] is True
+            assert json.loads(path.read_text())["items"][0]["title"] == "Slide báo cáo"
+            assert client.get("/api/suggestions/status").json()["approved_examples"] == 1

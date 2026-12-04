@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, Clock3, Copy, ExternalLink, RefreshCw, Sparkles } from 'lucide-react'
+import { CalendarDays, BookOpen, CheckCircle2, Clock3, Copy, ExternalLink, RefreshCw, Sparkles } from 'lucide-react'
 import { type CalendarEvent, type CalendarInfo, type EnrichPreview } from '../api'
 import { dayHeading, timeVN } from '../date'
 import { copyCalendarText } from '../clipboard'
@@ -28,8 +28,8 @@ function EventPicker({ events, selected, select, loading }: {
   </div>
 }
 
-function EventReview({ draft, change, apply, saving, notify }: {
-  draft: string; change: (value: string) => void; apply: () => void
+function EventReview({ draft, source, change, apply, remember, saving, notify }: {
+  draft: string; source?: string; change: (value: string) => void; apply: () => void; remember: () => void
   saving: boolean; notify: Notify
 }) {
   const copy = async () => {
@@ -40,6 +40,7 @@ function EventReview({ draft, change, apply, saving, notify }: {
   }
   return <div className="event-review">
     <h3><CheckCircle2 size={17} /> Chỉnh sửa và sao chép</h3>
+    {source && <p>Gợi ý từ: {source}. Hãy chỉnh 4 Todo theo công việc thực tế.</p>}
     <label className="field-label">Kết quả và 4 việc cần làm (Kq / Todo)
       <textarea rows={8} value={draft} onChange={(e) => change(e.target.value)} /></label>
     <p>Chọn sao chép để tự dán vào Calendar; hoặc cho phép ghi trực tiếp.
@@ -47,6 +48,8 @@ function EventReview({ draft, change, apply, saving, notify }: {
     <div className="copy-actions">
       <button className="btn light" onClick={() => void copy()}>
         <Copy size={16} /> Sao chép nội dung</button>
+      <button className="btn light" disabled={saving} onClick={remember}>
+        <BookOpen size={16} /> Ghi nhớ mẫu</button>
       <button className="btn primary" disabled={saving} onClick={apply}>
         <CheckCircle2 size={16} /> {saving ? 'Đang ghi…' : 'Ghi trực tiếp vào Calendar'}</button>
     </div>
@@ -69,9 +72,11 @@ function ExistingEventEditor({ event, day, enrichment, notify }: {
         onChange={(e) => enrichment.setOutcome(e.target.value)} /></label>
     <button className="btn primary full" disabled={enrichment.busy || !enrichment.outcome.trim()}
       onClick={() => void enrichment.prepare()}><Sparkles size={16} /> Xem trước 4 bước SMART</button>
-    {enrichment.preview && <EventReview draft={enrichment.draft} notify={notify}
+    {enrichment.preview && <EventReview draft={enrichment.draft}
+      source={enrichment.preview.suggestion_source} notify={notify}
       change={enrichment.setDraft} saving={enrichment.busy}
-      apply={() => void enrichment.apply()} />}
+      apply={() => void enrichment.apply()}
+      remember={() => void enrichment.remember()} />}
   </>
 }
 
