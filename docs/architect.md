@@ -50,7 +50,7 @@ Google is canonical. SQLite is a local cache and feedback store, **not an OAuth 
 
 Calendar: cache by `(calendar_id, day, event_id)`; expose bounded Tasks titles and times. Other calendars provide busy windows without unrelated event titles. Do not treat Calendar descriptions as instructions.
 
-Sheets: the configured December 2026 tab is read-only for analytic ingest. Aggregate assessed scheduled minutes and human-entered efficiency; blank column E means **unknown**. The source sheet has a known `en_US`/day-month ambiguity; surface the warning and review source data rather than silently treating ambiguous values as certain.
+Sheets: the configured December 2026 tab is read-only for analytic ingest. An explicit human efficiency rating of 100% marks a task done for later-day proposal filtering (conservative normalized-title match); it does not alter the original Calendar event. Aggregate assessed scheduled minutes and human-entered efficiency; blank column E means **unknown**. The source sheet has a known `en_US`/day-month ambiguity; surface the warning and review source data rather than silently treating ambiguous values as certain.
 
 Context: include up to 15 day-specific task titles, working-hour availability, recent aggregated efficiency and top validated learning lessons. Default bound is about **7 KB**, not a guaranteed token count. Remove excess items rather than injecting all raw Calendar/Sheet data.
 

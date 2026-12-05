@@ -262,6 +262,7 @@ async function copyAiPrompt() {
   const prompt = [
     'Hãy phân tích dữ liệu Tool Calendar sau. Không dùng Remote Desktop Commander.',
     'Chọn các công việc có căn cứ, tối đa 5 việc/ngày tính cả sự kiện đang có và bản nháp.',
+    'Việc đạt Hiệu suất 100% trên Google Sheet là DONE; tuyệt đối không đề xuất lại.',
     'Mỗi công việc gồm đúng 4 Todo ngắn và đầu ra đo được. Chỉ trả về JSON hợp lệ,',
     'không giải thích, không bọc trong Markdown. Định dạng:',
     '{"day":"' + dayInput.value + '","items":[',

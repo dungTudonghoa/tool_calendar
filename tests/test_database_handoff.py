@@ -473,3 +473,56 @@ def test_existing_draft_does_not_consume_an_extra_daily_slot():
         with pytest.raises(ValueError, match="đã có bản nháp"):
             stage_proposals(day, [valid_existing(day)])
         assert existing_id in [d["id"] for d in list_drafts(day)]
+
+
+def test_hundred_percent_sheet_rating_blocks_future_reproposal():
+    from tool_calendar.completion import completed_titles, normalized_title
+    with isolated_data():
+        before = date(2099, 12, 4)
+        tomorrow = date(2099, 12, 5)
+        seed_calendar(tomorrow)
+        with connect() as db:
+            for n, (name, efficiency) in enumerate([
+                ("[SMART] Làm slide sản phẩm", 1.0),
+                ("Đang học FastAPI", 0.75),
+                ("Chưa đánh giá", None),
+            ], 1):
+                db.execute("INSERT INTO sheet_rows VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                           ("fake", 1, n, before.isoformat(), name, 60,
+                            efficiency, None, None, "", "now"))
+            assert len(completed_titles(db, tomorrow)) == 1
+        context = build_context(tomorrow)
+        assert context["tasks"] == []
+        assert context["completed_tasks_do_not_recommend"] == ["[SMART] Làm slide sản phẩm"]
+        assert normalized_title(" [SMART] LÀM  SLIDE SẢN PHẨM ") == normalized_title("Làm slide sản phẩm")
+        with pytest.raises(ValueError, match="100%"):
+            stage_proposals(tomorrow, [valid_existing(tomorrow)])
+        assert list_drafts(tomorrow) == []
+        item = {"kind": "new", "calendar_id": "tasks", "title": "Làm slide sản phẩm",
+                "outcome": "Bản slide", "start": "2099-12-05T11:00:00+07:00",
+                "end": "2099-12-05T12:00:00+07:00",
+                "todos": ["Đọc", "Làm", "Kiểm tra", "Ghi lại"]}
+        with pytest.raises(ValueError, match="100%"):
+            stage_proposals(tomorrow, [item])
+        item["title"] = "Đang học FastAPI"
+        assert len(stage_proposals(tomorrow, [item])) == 1
+
+
+def test_hundred_percent_only_blocks_later_days_and_is_reversible():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        with connect() as db:
+            db.execute("INSERT INTO sheet_rows VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                       ("fake", 1, 1, day.isoformat(), "Làm slide sản phẩm", 60,
+                        1.0, 60, 0, "", "now"))
+        assert len(stage_proposals(day, [valid_existing(day)])) == 1
+        later = date(2099, 12, 6)
+        with connect() as db:
+            db.execute("UPDATE sheet_rows SET efficiency=0.8 WHERE row_index=1")
+        seed_calendar(later, event_id="event6")
+        item = {"kind": "new", "calendar_id": "tasks", "title": "Làm slide sản phẩm",
+                "outcome": "Bản slide", "start": "2099-12-06T11:00:00+07:00",
+                "end": "2099-12-06T12:00:00+07:00",
+                "todos": ["Đọc", "Làm", "Kiểm tra", "Ghi lại"]}
+        assert len(stage_proposals(later, [item])) == 1
