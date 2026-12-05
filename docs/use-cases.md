@@ -64,6 +64,19 @@
 
 **Exceptions:** OAuth missing or Google errors => fail without inventing success; the persistent timer can catch up after the computer resumes. Next month requires separate Sheet mapping and approval.
 
+## UC-06 — Manually sync Calendar events into Google Sheets from the website
+
+**Actor:** user on the local Data screen.
+
+1. Choose a date in December 2026 (today or earlier).
+2. Click **Đồng bộ Calendar → Sheet (ghi dữ liệu)** and explicitly confirm the Google write.
+3. The API reads timed events from the Tasks calendar and looks for existing `sync_key` markers.
+4. It adds only missing tasks using the existing navy header, yellow summary and protected E-column rules.
+5. The UI displays source event count and number of newly appended rows; replaying a date creates no duplicates.
+6. The scheduled next-day checkpoint remains independent of this manual action.
+
+**Exceptions:** unsupported month, future date, disconnected Google, missing Tasks calendar/Sheet config or failed Google request => no success message. This is a schedule journal, not task completion evidence.
+
 ## Historical compatibility (not current user-facing UI)
 
 The backend still exposes legacy goal, planner, copy/enrich endpoints. They are intentionally retained for compatibility and tested behavior, **not available as manual website screens**. Removing them would be a separate change requiring approval and its own ADR.
