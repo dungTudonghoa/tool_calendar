@@ -85,6 +85,20 @@ the next scheduled run rechecks existing `sync_key` values before appending.
 The MVP only supports the **Tháng 12 (2026)** tab and stops at December 31;
 future months require an explicit scope/configuration change.
 
+## Manual Calendar → Sheets sync from the website
+
+In **Bộ xử lý dữ liệu**, select a December 2026 date and click
+**Đồng bộ Calendar → Sheet (ghi dữ liệu)**, then confirm the Google write.
+The `POST /api/sheets/sync` route imports existing timed Tasks events for
+the chosen day (today or earlier), using the same `sync_key` dedupe and
+navy/yellow journal layout as the nightly timer. The response shows how
+many new rows were appended. No new OAuth scope or environment variable
+is needed beyond the existing Sheets configuration. The button does not
+change the nightly `last_synced_date` checkpoint, write column E, or
+claim that calendar events were completed. To update the separate SQLite
+context snapshot after writing, click **Đọc lại Calendar & Sheets**.
+Only the configured **Tháng 12 (2026)** tab is supported.
+
 ## Diagnostics
 ```bash
 systemctl --user status tool-calendar-web.service --no-pager
