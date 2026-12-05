@@ -99,6 +99,10 @@ def stage_proposals(day: date, items: list[dict]) -> list[str]:
             "SELECT calendar_id,event_id FROM ai_drafts "
             "WHERE day=? AND kind='existing' AND status IN ('proposed','applying')",
             (day.isoformat(),))}
+        pending_new = {(r["calendar_id"], r["title"], r["start_at"]) for r in conn.execute(
+            "SELECT calendar_id,title,start_at FROM ai_drafts "
+            "WHERE day=? AND kind='new' AND status IN ('proposed','applying')",
+            (day.isoformat(),))}
         for index, item in enumerate(items):
             if isinstance(item, dict) and item.get("kind") == "existing":
                 key = (item.get("calendar_id"), item.get("event_id"))
@@ -107,6 +111,12 @@ def stage_proposals(day: date, items: list[dict]) -> list[str]:
                 keys.add(key)
                 existing_drafts.add(key)
             else:
+                if isinstance(item, dict):
+                    key = (item.get("calendar_id"), str(item.get("title", "")).strip(),
+                           item.get("start"))
+                    if key in pending_new:
+                        raise ValueError("Công việc này đã có bản nháp cùng tên và giờ.")
+                    pending_new.add(key)
                 keys.add(("new_item", str(index)))
         if len(keys) > MAX_DAILY_TASKS:
             raise ValueError("Tổng số công việc trong Calendar và bản nháp vượt 5/ngày.")
