@@ -20,6 +20,7 @@ from .data_pipeline import refresh_day
 from .database import connect, db_path, import_legacy_once
 from .suggestions import approved_count
 from .learning import context_lessons
+from .local_env import load_local_env
 
 
 def main() -> None:
@@ -33,6 +34,7 @@ def main() -> None:
     stage = sub.add_parser("stage")
     stage.add_argument("--file", required=True)
     args = parser.parse_args()
+    load_local_env()
     if args.operation == "refresh":
         output = refresh_day(args.day)
     elif args.operation == "context":

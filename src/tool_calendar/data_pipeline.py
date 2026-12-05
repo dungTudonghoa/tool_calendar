@@ -172,8 +172,10 @@ def _cache_sheet_values(spreadsheet: str, gid: int, values: list,
 def refresh_sheet(limit: int = 1000) -> dict:
     spreadsheet = os.getenv("TOOL_CALENDAR_SPREADSHEET_ID", "").strip()
     gid = int(os.getenv("TOOL_CALENDAR_SHEET_GID", "1646448437"))
-    if not spreadsheet or not 1 <= limit <= 5000:
-        raise ValueError("Cấu hình Sheet hoặc giới hạn dòng không hợp lệ.")
+    if not spreadsheet:
+        raise ValueError("Thiếu TOOL_CALENDAR_SPREADSHEET_ID trong .env hoặc môi trường CLI.")
+    if not 1 <= limit <= 5000:
+        raise ValueError("Giới hạn dòng Sheet phải từ 1 đến 5000.")
     # Keep the single existing December tab boundary until scope is changed.
     values, displays = _read_sheet_values(get_sheets_service(), spreadsheet, gid, limit)
     count, mismatches = _cache_sheet_values(spreadsheet, gid, values, displays)
