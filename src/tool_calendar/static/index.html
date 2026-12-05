@@ -64,14 +64,18 @@
         </section>
 
         <section data-panel="data" class="workspace-panel" hidden>
-          <div class="section-heading"><p class="eyebrow">02 / XỬ LÝ DỮ LIỆU VÀ TỐI ƯU CONTEXT</p><h2>Calendar &amp; Sheets → SQLite → Context</h2><p>Chỉ đọc Google. Không tự sửa cột E, sự kiện hay nội dung Sheet.</p></div>
+          <div class="section-heading"><p class="eyebrow">02 / XỬ LÝ DỮ LIỆU VÀ TỐI ƯU CONTEXT</p><h2>Calendar &amp; Sheets → SQLite → Context</h2><p>Đọc dữ liệu để phân tích, hoặc chủ động ghi công việc Calendar vào Sheet. Cột E luôn do bạn tự đánh giá.</p></div>
           <div class="two-col">
             <article class="card">
-              <h3>Đồng bộ đọc dữ liệu</h3>
-              <p class="muted">Nhập dữ liệu sự kiện trong ngày và nhật ký của tab tháng đang cấu hình vào SQLite cục bộ.</p>
-              <button id="refresh-data" class="button primary block" type="button">↻ Đọc lại Calendar &amp; Sheets</button>
-              <div id="data-status" class="data-status">Chưa yêu cầu đồng bộ trong phiên này.</div>
-              <p class="footnote">Bản gốc vẫn nằm ở Google. SQLite chỉ là bản sao phục vụ phân tích. Token không được lưu vào database.</p>
+              <h3>Đồng bộ Calendar → Google Sheet</h3>
+              <p class="muted">Ghi ngay các sự kiện có giờ trên lịch Tasks của ngày đang chọn vào tab Tháng 12 (2026). Bỏ qua sự kiện đã có; không sửa hiệu suất cột E.</p>
+              <button id="sync-calendar-sheet" class="button primary block" type="button">↻ Đồng bộ Calendar → Sheet (ghi dữ liệu)</button>
+              <div id="sync-status" class="data-status" role="status" aria-live="polite">Chưa ghi dữ liệu sang Google Sheet trong phiên này.</div>
+              <h3>Đọc dữ liệu phục vụ ChatGPT</h3>
+              <p class="muted">Cập nhật bản sao Calendar và Sheets trong SQLite, không ghi Google.</p>
+              <button id="refresh-data" class="button subtle block" type="button">↻ Đọc lại Calendar &amp; Sheets</button>
+              <div id="data-status" class="data-status">Chưa đọc dữ liệu trong phiên này.</div>
+              <p class="footnote">Bản gốc vẫn nằm ở Google. Ngày hiện tại có thể được ghi nhưng lịch không xác nhận công việc đã hoàn thành. Token không được lưu vào database.</p>
             </article>
             <article class="card">
               <div class="card-head"><h3>Context cho ChatGPT</h3><button id="context-copy" class="button small subtle" type="button">Sao chép</button></div>
