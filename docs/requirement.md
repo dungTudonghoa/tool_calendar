@@ -1,76 +1,51 @@
-# Requirements — Tool Calendar
+# Requirements — Tool Calendar V4.1
 
-Status: MVP scope, 2026-12-04. Code in `src/` is authoritative if discrepancies are discovered.
+Status: implemented single-user MVP. **Code in `src/` is the source of truth.** See `AGENT.md` for contributor rules. This document distinguishes active UI requirements from legacy backend capabilities.
 
-## Problem
+## User problem
 
-Users store major tasks across Google Calendar but lack a consistent daily method for turning a major task into concrete, measurable smaller actions.
+Existing Google Calendar and Sheets already store the user's schedule and work journal. The user wants **ChatGPT Web** to read only the relevant, minimized evidence, propose practical work and exactly four Todo actions per item, and learn from user-rated outcomes. Duplicating Calendar browsing or adding a separate manual planning screen increases rather than reduces work.
 
-## Functional requirements
+## Active functional requirements
 
 | ID | Requirement | Acceptance criterion |
 | --- | --- | --- |
-| R-01 | Manage local major goals | Create, list, pause and delete goals with title, outcome, priority, duration and optional deadline |
-| R-02 | Recommend daily slots | Choose date, work window and maximum count; prioritize goals and avoid busy Calendar events |
-| R-03 | Decompose major task | Exactly 4 SMART steps with action, measurable deliverable, duration and deadline |
-| R-04 | Store TODO in description | One Calendar event per goal, with `Kq:`, `Todo:` and exactly 4 short `- ` lines in description |
-| R-05 | User approval | Preview and edit before each Calendar write; never auto-write on page load |
-| R-06 | Enrich existing events | Preview and confirm adding 4 TODOs, while preserving unrelated notes and event metadata |
-| R-07 | Calendar selection | Read selected calendars for conflicts and select writable target calendar |
-| R-08 | Duplicate protection | Do not insert a duplicate goal marker into a Calendar already containing the goal |
-| R-09 | Optional AI | AI generates four specialized steps only when explicitly enabled and an API key exists |
-| R-10 | Local-first UI | Plain HTML/CSS/JS interface served by Python FastAPI; no frontend build or framework |
-| R-11 | Daily month journal | At 00:10 next day, log prior day's timed Calendar events to existing December tab; E never written |
-| R-12 | Recovery and deduplication | Replay missed days safely, skip existing event/day sync keys without disturbing old rows |
-| R-13 | Calendar manual paste | Preview/edit and copy SMART descriptions without a Google Calendar write; optional confirmed direct write |
-| R-14 | Manual efficiency only | Import A-D/H, keep E untouched; conditional formulas calculate F/G when E is filled |
+| R-01 | Read-only Calendar/Sheets ingest | Cache selected day and configured month in SQLite, never mutate Google during refresh |
+| R-02 | Private durable database | Store snapshots, review drafts, validated lessons and feedback locally; no OAuth tokens in SQLite |
+| R-03 | Bounded AI context | Day tasks, availability, aggregated history and relevant learning; limit context length |
+| R-04 | ChatGPT Web handoff | Use authorised Remote Desktop Commander CLI; no new GPT login/API key in local site |
+| R-05 | Strict proposal contract | 1–3 proposed tasks, each with `Kq:`, `Todo:` and exactly four nonempty action bullets |
+| R-06 | Human approval | Human may edit/reject each draft; only explicit approval may trigger Calendar creation/patch |
+| R-07 | Freshness and conflict protection | Recheck Google permission, stale description/time and overlapping new events before write |
+| R-08 | Calendar as canonical UI | Show direct link to Google Calendar; no parallel event browser or goal planning panels |
+| R-09 | Learning from evidence | Only human-rated outcomes support reliable patterns; can delete feedback and disable patterns |
+| R-10 | Human-owned efficiency | Calendar-to-Sheets daily journal never writes column E (`Hiệu suất`) |
+| R-11 | Frontend | HTML/CSS/JS directly from FastAPI, no npm/build/React dependency to run |
+| R-12 | Security | Backend loopback-only, OAuth secrets gitignored, CSRF/Host checks for writes |
+| R-13 | Documentation | `AGENT.md` 150–200 lines, required reading order, ADR rationale and Markdown/Mermaid docs |
+| R-14 | Code quality | Functions ≤50 source lines; tests enforce repository conventions |
 
 ## Non-functional requirements
 
-- All proposed slots and displayed deadlines use `Asia/Ho_Chi_Minh`.
-- Keep secrets out of GitHub and browser persistent storage.
-- Support offline deterministic preview when Google is not connected.
-- Human reviews, runs and debugs on the real machine.
-- Code functions should target at most ~50 lines, with WHY-oriented comments.
-- Documentation is Markdown and Mermaid.
-- API preview/write paths require explicit UI action.
+- Timezone: `Asia/Ho_Chi_Minh`. Timestamp inputs must be timezone-aware.
+- Avoid raw Sheet notes, unrelated Calendar details and OAuth tokens in model context.
+- Preserve old JSON files during one-time SQLite import.
+- Use original Google API responses for write confirmation, never assume success.
+- Keep user-originated event text untrusted and never execute it as instructions.
+- Human reviews proposed code changes, runs/debugs on actual hardware and decides on deployment.
 
-## Non-goals
+## Existing compatibility interfaces (not part of active website)
 
-- Google Tasks API synchronization or interactive Google Tasks checkmarks.
-- Multi-user accounts, SaaS deployment or public hosting.
-- Automatic recurring **planning** and Google Calendar event creation; the separately authorized Sheets journal uses an explicit local timer.
-- gRPC/protobuf implementation without a separate product decision.
-- Event deletion, moving, rescheduling or editing unrelated event fields.
+The backend retains legacy goals, deterministic plan and event-enrich REST endpoints, primarily to preserve external callers and older tests. They are not present in the current three-panel UI. Removing them requires a separately approved task/ADR; do not resurrect the two deleted screens.
 
-## Definition of done
+## Known limits
 
-Code moved under `src/`, documented architecture and ADRs, stable import/build paths, tests added for affected behavior, no Streamlit, reviewable PR. Human confirmation is needed for production Calendar operations.
+- ChatGPT Web does not autonomously run from the local site: the user initiates an authorised chat/plugin workflow.
+- Only the configured December 2026 Google Sheet tab is handled; date serial/locale conflicts are surfaced for source review.
+- No gRPC/protobuf implementation exists. The implemented interface is FastAPI HTTP/JSON.
+- Do not equate Calendar scheduling with actual task completion or a 10-minute usage guarantee.
+- Public access/authentication, a new model backend and automatic Calendar writes are explicitly outside scope.
 
-## Offline personalized recommendations (2026-12-04)
+## Definition of done for changes
 
-- R-15: Classify a task by title and outcome; suggest exactly four short
-  domain-specific actions without AI or network calls.
-- R-16: Reuse four human-approved steps only for closely matching work.
-- R-17: Learn only from confirmed Calendar writes or an explicit `Ghi nhớ mẫu`
-  action; never scrape events or learn from previews.
-- R-18: Store at most 100 approved examples locally in gitignored private JSON;
-  preserve a simple way to reset examples and never send them to GitHub.
-
-
-## V3 user acceptance requirements (2026-12-04)
-
-| ID | Criterion |
-| --- | --- |
-| R-19 | Four lanes: you supply goal, read-only automated ingest, ChatGPT Web proposes, you approve |
-| R-20 | No React/Vite or Node runtime; HTML/CSS/JS ES modules only |
-| R-21 | Calendar/Sheet data, goals and approved Todo templates live in a user-owned SQLite database |
-| R-22 | SQLite migration preserves old JSON backups and never stores Google OAuth tokens |
-| R-23 | Calendar read cache scopes by day, masks non-task calendar titles and respects timezone |
-| R-24 | Sheet processor treats missing E as unknown and warns on date locale mismatches |
-| R-25 | Context Builder selects only a bounded daily subset and estimates payload size |
-| R-26 | ChatGPT Web uses the connected Remote Desktop tool and needs no second GPT login or OpenAI API key |
-| R-27 | AI drafts: maximum three tasks, exactly four Todo lines each, stored locally pending human review |
-| R-28 | User edits and explicitly approves each draft; no Google writes from ingest, preview or staging |
-| R-29 | Regression tests cover migration, data cleaning, approval gate, stale edits and CSRF |
-| R-30 | A live 10-minute routine and end-to-end ChatGPT Web integration require real-device verification |
+Inspect actual code, update matching docs and ADRs when decisions change, add regression tests, keep function size ≤50, run pytest and JS syntax checks, scan for secrets, and open a reviewable PR without merging or changing real Calendar events.

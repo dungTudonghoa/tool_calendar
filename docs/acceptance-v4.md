@@ -74,3 +74,16 @@ not a public Internet-hosted website. A separate secure remote-access product
 would be needed to open this localhost URL from another computer. Systemd
 user services start when the user logs in; `loginctl` reported
 `Linger=no`, so background uptime without a login session is not guaranteed.
+
+## V4.1 acceptance — bridge-only website
+
+- Removed both unwanted screens and their JavaScript handlers; only
+  proposals/approval, data/context and learning remain.
+- Added a cached-task-only read endpoint for selecting a completed job to
+  evaluate. No duplicate Calendar browsing UI.
+- Maintained one-to-four Todo formatting and human confirmation prior to
+  any Google Calendar change; the successful response can link directly
+  to the event in Google Calendar.
+- No user Calendar or Sheet records modified in automated validation.
+- A human-approved Google write and a real 10-minute morning time trial
+  are deliberately outside automated tests and remain to be assessed.

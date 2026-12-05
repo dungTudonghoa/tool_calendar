@@ -3,8 +3,9 @@ from datetime import date, datetime
 from unittest import TestCase
 from zoneinfo import ZoneInfo
 
+from tool_calendar.sheet_layout import legacy_repair_requests
 from tool_calendar.sheets_sync import (
-    LogEntry, append_start_row, build_requests, dates_to_sync, event_log,
+    LogEntry, append_start_row, build_requests, completed_day, dates_to_sync, event_log,
     sheet_serial,
 )
 
@@ -40,17 +41,80 @@ class SheetSyncTests(TestCase):
         )
         self.assertEqual(dates_to_sync(date(2026, 12, 31), date(2027, 1, 2)), [])
 
-    def test_only_write_a_to_d_and_f_to_h(self):
+    def test_bootstrap_third_december_and_next_day_cutoff(self):
+        self.assertEqual(completed_day(date(2026, 12, 4)), date(2026, 12, 3))
+        self.assertEqual(completed_day(date(2026, 12, 5)), date(2026, 12, 4))
+        self.assertEqual(dates_to_sync(None, completed_day(date(2026, 12, 4))),
+                         [date(2026, 12, 3)])
+        self.assertEqual(dates_to_sync(date(2026, 12, 3),
+                                       completed_day(date(2026, 12, 5))),
+                         [date(2026, 12, 4)])
+
+    def test_complete_daily_block_does_not_touch_efficiency(self):
         entry = LogEntry("abc", "Review", date(2026, 12, 4), 45, "sync_key=abc")
         actions = build_requests([entry], 21, 998)
-        first, second, format_request = actions
-        self.assertEqual(first["updateCells"]["start"]["columnIndex"], 0)
-        self.assertEqual(second["updateCells"]["start"]["columnIndex"], 5)
-        self.assertEqual(len(first["updateCells"]["rows"][0]["values"]), 4)
-        self.assertEqual(len(second["updateCells"]["rows"][0]["values"]), 3)
-        self.assertEqual(format_request["repeatCell"]["range"]["startColumnIndex"], 2)
-        self.assertEqual(first["updateCells"]["rows"][0]["values"][2]["userEnteredValue"]["numberValue"], sheet_serial(date(2026, 12, 4)))
-        self.assertIn('IF(E21=""', second["updateCells"]["rows"][0]["values"][0]["userEnteredValue"]["formulaValue"])
+        writes = [req["updateCells"] for req in actions if "updateCells" in req]
+        left, right = writes[-2:]
+        self.assertEqual((left["start"]["rowIndex"], left["start"]["columnIndex"]),
+                         (21, 0))  # Row 22, columns A:D
+        self.assertEqual((right["start"]["rowIndex"], right["start"]["columnIndex"]),
+                         (21, 5))  # Row 22, columns F:H
+        self.assertEqual(len(left["rows"][0]["values"]), 4)
+        self.assertEqual(len(right["rows"][0]["values"]), 3)
+        self.assertEqual(left["rows"][0]["values"][2]["userEnteredValue"]["numberValue"],
+                         sheet_serial(date(2026, 12, 4)))
+        self.assertIn('IF(E22=""', right["rows"][0]["values"][0]["userEnteredValue"]["formulaValue"])
+        pastes = [req["copyPaste"] for req in actions if "copyPaste" in req]
+        self.assertEqual([x["pasteType"] for x in pastes],
+                         ["PASTE_NORMAL", "PASTE_FORMAT"])
+        self.assertEqual(pastes[0]["source"]["startRowIndex"], 12)
+        self.assertEqual(pastes[1]["source"]["startRowIndex"], 13)
+        self.assertEqual(pastes[1]["destination"]["startRowIndex"], 21)
+        self.assertEqual(pastes[1]["destination"]["endRowIndex"], 22)
+        self.assertTrue(any(r.get("repeatCell", {}).get("cell", {})
+                            .get("userEnteredFormat", {}).get("wrapStrategy") == "CLIP"
+                            for r in actions))
+
+    def test_summary_is_yellow_and_formula_respects_unknown_efficiency(self):
+        actions = build_requests([LogEntry("abc", "Review", date(2026, 12, 4),
+                                           45, "sync_key=abc")], 21, 998)
+        merges = [r["mergeCells"]["range"] for r in actions if "mergeCells" in r]
+        self.assertEqual(len(merges), 2)
+        self.assertEqual(merges[0]["startRowIndex"], 22)  # Row 23 total
+        self.assertEqual((merges[0]["startColumnIndex"], merges[0]["endColumnIndex"]),
+                         (0, 5))
+        yellow = next(r["repeatCell"]["cell"]["userEnteredFormat"]
+                      for r in actions if "repeatCell" in r and
+                      r["repeatCell"]["range"]["startRowIndex"] == 22 and
+                      r["repeatCell"]["range"]["startColumnIndex"] == 0)
+        self.assertEqual(yellow["backgroundColor"],
+                         {"red": 1, "green": 1, "blue": 0})
+        formulas = [r["updateCells"] for r in actions if "updateCells" in r and
+                    r["updateCells"]["start"]["rowIndex"] == 22 and
+                    r["updateCells"]["start"]["columnIndex"] == 5]
+        self.assertEqual(len(formulas), 1)
+        self.assertIn('COUNT(E22:E22)=0',
+                      formulas[0]["rows"][0]["values"][0]["userEnteredValue"]["formulaValue"])
+
+    def test_expands_grid_for_header_data_and_total(self):
+        actions = build_requests([LogEntry("abc", "Review", date(2026, 12, 4),
+                                           45, "sync_key=abc")], 998, 998)
+        self.assertEqual(actions[0]["appendDimension"]["length"], 2)
+
+    def test_legacy_repair_shifts_only_left_side_and_preserves_notes(self):
+        requests = legacy_repair_requests(1646448437, 21, 6)
+        move = requests[0]["insertRange"]
+        self.assertEqual((move["range"]["startRowIndex"],
+                          move["range"]["endRowIndex"]), (20, 22))
+        self.assertEqual((move["range"]["startColumnIndex"],
+                          move["range"]["endColumnIndex"]), (0, 8))
+        self.assertEqual(move["shiftDimension"], "ROWS")
+        rewrite = requests[-1]["updateCells"]
+        self.assertEqual((rewrite["start"]["rowIndex"],
+                          rewrite["start"]["columnIndex"]), (22, 5))
+        self.assertEqual(len(rewrite["rows"]), 6)
+        self.assertIn('D23*E23', rewrite["rows"][0]["values"][0]
+                      ["userEnteredValue"]["formulaValue"])
 
     def test_no_rows_no_requests(self):
         self.assertEqual(build_requests([], 21, 998), [])

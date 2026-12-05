@@ -26,53 +26,56 @@ def _date_time(value: str) -> datetime:
     return parsed.astimezone(TIME_ZONE)
 
 
+
+def _draft_values(conn, day: date, item: dict, valid_calendars: set[str]) -> tuple:
+    if not isinstance(item, dict):
+        raise ValueError("Mỗi đề xuất phải là JSON object.")
+    kind, cid = item.get("kind"), item.get("calendar_id")
+    title = str(item.get("title", "")).strip()
+    outcome = str(item.get("outcome", "")).strip()
+    todos = item.get("todos")
+    if kind not in ("new", "existing") or cid not in valid_calendars:
+        raise ValueError("Loại việc hoặc Calendar không nằm trong snapshot đã đọc.")
+    if (not title or len(title) > 180 or not outcome or len(outcome) > 450
+            or not isinstance(todos, list) or len(todos) != 4
+            or any(not isinstance(t, str) or not t.strip() or
+                   "\n" in t or len(t) > 240 for t in todos)):
+        raise ValueError("Cần Kq và đúng 4 Todo ngắn, có nội dung.")
+    desc = "\n".join(["Kq: " + outcome, "Todo:"] +
+                     ["- " + t.strip() for t in todos])
+    if not valid_todo_description(desc):
+        raise ValueError("Mô tả không đúng Kq/Todo.")
+    event_id, expected = None, None
+    if kind == "existing":
+        event_id = str(item.get("event_id", ""))
+        source = conn.execute(
+            """SELECT * FROM calendar_events WHERE
+            calendar_id=? AND day=? AND event_id=?""",
+            (cid, day.isoformat(), event_id)).fetchone()
+        if source is None or source["all_day"] or source["title"] != title:
+            raise ValueError("Sự kiện phải tồn tại và trùng tiêu đề trong snapshot.")
+        expected = source["description"]
+        start, end = _date_time(source["start_at"]), _date_time(source["end_at"])
+    else:
+        start = _date_time(str(item.get("start", "")))
+        end = _date_time(str(item.get("end", "")))
+    duration = (end - start).total_seconds() / 60
+    if (start.date() != day or end.date() != day or
+            not 20 <= duration <= 480 or int(duration) != duration):
+        raise ValueError("Ngày/giờ hoặc thời lượng không hợp lệ (20–480 phút).")
+    return (uuid4().hex, day.isoformat(), kind, cid, event_id,
+            title, outcome, start.isoformat(), end.isoformat(),
+            desc, expected, "proposed", now_iso(), now_iso())
+
+
 def stage_proposals(day: date, items: list[dict]) -> list[str]:
-    """Persist at most three bounded proposals; NO Google write."""
+    """Persist bounded proposals to SQLite; staging NEVER writes Google."""
     if not isinstance(items, list) or not 1 <= len(items) <= 3:
         raise ValueError("ChatGPT phải đề xuất từ 1 đến 3 việc.")
-    drafts: list[tuple] = []
     with connect() as conn:
-        valid_calendars = {r["calendar_id"] for r in conn.execute(
+        allowed = {r["calendar_id"] for r in conn.execute(
             "SELECT calendar_id FROM calendar_snapshots WHERE day=?", (day.isoformat(),))}
-        for item in items:
-            if not isinstance(item, dict):
-                raise ValueError("Mỗi đề xuất phải là JSON object.")
-            kind, cid = item.get("kind"), item.get("calendar_id")
-            title, outcome = str(item.get("title", "")).strip(), str(item.get("outcome", "")).strip()
-            todos = item.get("todos")
-            if kind not in ("new", "existing") or cid not in valid_calendars:
-                raise ValueError("Loại việc hoặc Calendar không nằm trong snapshot đã đọc.")
-            if (not title or len(title) > 180 or not outcome or len(outcome) > 450
-                    or not isinstance(todos, list) or len(todos) != 4
-                    or any(not isinstance(t, str) or not t.strip() or
-                           "\n" in t or len(t) > 240 for t in todos)):
-                raise ValueError("Cần Kq và đúng 4 Todo ngắn, có nội dung.")
-            desc = "\n".join(["Kq: " + outcome, "Todo:"] +
-                             ["- " + t.strip() for t in todos])
-            if not valid_todo_description(desc):
-                raise ValueError("Mô tả không đúng Kq/Todo.")
-            event_id, expected = None, None
-            if kind == "existing":
-                event_id = str(item.get("event_id", ""))
-                source = conn.execute(
-                    """SELECT * FROM calendar_events WHERE
-                    calendar_id=? AND day=? AND event_id=?""",
-                    (cid, day.isoformat(), event_id)).fetchone()
-                if source is None or source["all_day"] or source["title"] != title:
-                    raise ValueError("Sự kiện phải tồn tại và trùng tiêu đề trong snapshot.")
-                expected = source["description"]
-                start, end = _date_time(source["start_at"]), _date_time(source["end_at"])
-            else:
-                start, end = _date_time(str(item.get("start", ""))), _date_time(
-                    str(item.get("end", "")))
-            duration = (end - start).total_seconds() / 60
-            if (start.date() != day or end.date() != day or
-                    not 20 <= duration <= 480 or int(duration) != duration):
-                raise ValueError("Ngày/giờ hoặc thời lượng không hợp lệ (20–480 phút).")
-            draft_id = uuid4().hex
-            drafts.append((draft_id, day.isoformat(), kind, cid, event_id,
-                           title, outcome, start.isoformat(), end.isoformat(),
-                           desc, expected, "proposed", now_iso(), now_iso()))
+        drafts = [_draft_values(conn, day, item, allowed) for item in items]
         conn.executemany("""INSERT INTO ai_drafts
             (id,day,kind,calendar_id,event_id,title,outcome,start_at,end_at,
             description,expected_description,status,created_at,updated_at)

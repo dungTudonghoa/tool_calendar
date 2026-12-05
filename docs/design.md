@@ -1,65 +1,47 @@
-# Design — task planning experience
+# Design — ChatGPT Web data bridge (V4.1)
 
-## UX intent
+## Product definition
 
-Modern, calm, readable productivity dashboard implemented in vanilla HTML/CSS/JavaScript. This is **design inspiration only**; do not reproduce another product's graphics or branding.
+The local website is a **routing, context-reduction and human-approval surface**, not a duplicate Calendar UI or AI inference service. Source of truth: `src/tool_calendar/static/` (UI), `api.py` (HTTP contract). Google Calendar is the event viewer.
 
-## User-visible regions
+## Current interaction
 
-1. **Single-screen assistant:** an existing Calendar event or new-goal workflow, without a four-page dashboard.
-2. **Daily overview:** date switcher, summary metrics and proposed focus duration.
-3. **Planning controls:** work window, goal count, template/opt-in AI and busy calendars.
-4. **Proposal review:** one card per major task, four short editable bullet actions in description.
-5. **Calendar commit:** explicit per-event confirmation and a link to the created event.
-6. **Existing-event editor:** select a timed event, preview/edit four TODOs, copy to the clipboard for manual paste or explicitly patch the description.
+```mermaid
+flowchart LR
+  A[Prepare Google read-only data] --> B[Short local context]
+  B --> C[ChatGPT Web via authorised Remote Desktop Commander]
+  C --> D[Staged proposals]
+  D --> E{Human approves?}
+  E -->|Yes| F[Google Calendar write]
+  E -->|No| G[Discard + record decision]
+  F --> H[Optional later outcome feedback]
+  H --> I[Reversible learning]
+  I -.-> B
+```
 
-## Interaction and feedback rules
+## Exactly three user-facing panels
 
-- Never save while editing form fields.
-- Disable Calendar write when not connected.
-- Explain when slots are not available, rather than inventing availability.
-- Keep progress/spinner visible during network requests.
-- Treat deleted goals and stale proposals as an error on commit.
-- Use mobile-responsive single-column cards and accessible labels.
-- Preserve keyboard focus indications and form contrast.
-- Format dates in Vietnamese and `Asia/Ho_Chi_Minh`.
-
-## SMART checklist structure
-
-| Step | Intent | Evidence |
+| Panel | Purpose | Deliberately omitted |
 | --- | --- | --- |
-| 1 | Define acceptance criteria | Checkable criteria list |
-| 2 | Prepare resources | Named and counted inputs |
-| 3 | Execute and produce | Verifiable draft/artifact |
-| 4 | Verify against criteria | Recorded pass/fail observations |
+| `chatgpt` — Đề xuất & duyệt | Read/edit/reject/approve up to 3 proposed tasks × 4 Todo | A separate task-list or Calendar editor |
+| `data` — Bộ xử lý dữ liệu | Show refresh status and a bounded context payload | Full private Google export |
+| `learning` — Vòng tự học | Outcome ratings, lesson evidence and undo controls | Automatic inference that scheduled = completed |
 
-Each step receives a deadline and allocated duration. AI is an optional variation, never a requirement.
+Header has a date selector and read-only **Chuẩn bị dữ liệu** action. Human approval remains a separate explicit button on each draft. After an approved Google write, the UI may show the real Calendar link. Navigation to ChatGPT Web and Calendar is by ordinary external link.
 
-## Design rationale
+## Formatting and UX rationale
 
-A predictable, deterministic template remains useful offline and without per-token costs. The AI mode is user-initiated to prevent surprise billing and unnecessary disclosure. A one-card-per-goal layout keeps four TODOs visibly grouped under their parent outcome.
+- Present only `Kq:`, `Todo:` and **four** short `- ` actions inside a proposal. Longer SMART metadata is kept out of the Calendar description.
+- Use real text nodes (`textContent`) for external/task text, not interpreted HTML.
+- Show useful, human-readable connection/error/refresh states; never claim a write happened before Google confirms.
+- Mobile-responsive HTML/CSS/JavaScript uses no React/Vite runtime, build step or AI API key.
+- Expose history/learning confidence, make feedback deletion and pattern deactivation possible.
+- Keep timezone `Asia/Ho_Chi_Minh`; Google Sheet column E remains human-controlled.
 
-## December Google Sheets journal policy
+## Backend compatibility
 
-Google Calendar event duration is not the same as completed effort. The importer logs scheduled event name/date/minutes at the start of the following day; it **does not estimate Hiệu suất**. User-entered E drives F/G calculations only afterward. Preserve existing rows and notes. The importer is intentionally separate from the visual dashboard so it can run through a human-installed local systemd timer.
+The previous deterministic goal/planning domain objects and REST routes still exist but are **not called by the current website**. These are intentional compatibility surfaces, not current navigation options. Update this document if UI behavior changes.
 
-## Minimal Calendar description
+## Non-goals and limits
 
-Use `Kq: <kết quả>` followed by `Todo:` and four short `- ` lines.
-The internal planner may still track durations/deliverables, but do not
-dump those into Calendar descriptions. Users may freely refine the four
-actions before copying or confirming a direct write.
-
-
-## V3 flow design
-
-The app uses a sidebar with four tabs (existing event, new goal, ChatGPT
-staged drafts, data/context). A compact four-stage swimlane shows:
-**You → Automatic → ChatGPT → You approve**.
-All UI text from Google and ChatGPT is inserted with DOM `textContent`,
-not HTML injection. No inline scripts, no external fonts, no frontend bundles.
-
-A ChatGPT proposal does not edit Calendar. The user can edit the short
-`Kq:`/`Todo:` text and must click an explicit confirm button before
-Google Calendar API writes. A rejected stale update leaves source data
-unchanged.
+ChatGPT Web is accessed **on demand in an authorised conversation**, never by trying to reuse a user's web login tokens. This is not an always-on agent or model fine-tuning system. Public hosting and automated Calendar changes without human confirmation are outside scope.

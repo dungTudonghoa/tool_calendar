@@ -234,3 +234,62 @@ def test_failed_google_apply_releases_proposal_for_review():
             with pytest.raises(ValueError, match="stale"):
                 apply_draft(token)
         assert len(list_drafts(day)) == 1
+
+def test_bridge_only_ui_has_three_sections_no_manual_calendar_planner():
+    from tool_calendar.api import app
+    client = TestClient(app)
+    page = client.get("/").text
+    script = client.get("/app.js").text
+    assert all('data-tab="' + x + '"' in page for x in ("chatgpt", "data", "learning"))
+    assert 'data-tab="existing"' not in page
+    assert 'data-tab="planning"' not in page
+    assert 'data-panel="existing"' not in page
+    assert 'data-panel="planning"' not in page
+    assert 'id="event-list"' not in page
+    assert 'id="goal-form"' not in page
+    assert 'id="calendar-select"' not in page
+    assert "function loadGoals()" not in script
+    assert "function generatePlan()" not in script
+    assert "function previewEvent()" not in script
+    assert "function loadFeedbackEvents()" in script
+    assert "Duyệt & ghi Calendar" in script
+
+
+def test_feedback_event_picker_reads_only_cached_task_ids_without_google():
+    from tool_calendar.api import app
+    client = TestClient(app)
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        with connect() as db:
+            db.execute("INSERT INTO calendar_snapshots VALUES(?,?,?)",
+                       ("busy", day.isoformat(), "2099-12-05T00:00:00Z"))
+            db.execute("""INSERT INTO calendar_events
+              (calendar_id,day,event_id,title,description,start_at,end_at,
+               all_day,source_updated_at,cached_at) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+              ("busy",day.isoformat(),"hidden","(Bận)","",
+               "2099-12-05T11:00:00+07:00",
+               "2099-12-05T12:00:00+07:00",0,None,"now"))
+        with patch("tool_calendar.api.connected_service",
+                   side_effect=AssertionError("Should not fetch Google")):
+            response = client.get("/api/learning/events?day=2099-12-05")
+        assert response.status_code == 200
+        items = response.json()["items"]
+        assert len(items) == 1
+        assert items[0]["event_id"] == "event1"
+        assert items[0]["title"] == "Làm slide sản phẩm"
+
+
+def test_bridged_ai_draft_staging_still_cannot_write_google_unauthorized():
+    from tool_calendar.api import app
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        draft_id = stage_proposals(day, [valid_existing(day)])[0]
+        with patch("tool_calendar.ai_drafts.get_service",
+                   side_effect=AssertionError("Never write during read")):
+            assert TestClient(app).get("/api/ai/drafts?day=2099-12-05").status_code == 200
+        blocked = TestClient(app).post(
+            "/api/ai/drafts/" + draft_id + "/apply", json={})
+        assert blocked.status_code == 403
+        assert len(list_drafts(day)) == 1

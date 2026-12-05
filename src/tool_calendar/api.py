@@ -29,6 +29,7 @@ from .suggestions import approved_count, choose_outline, remember_approved
 from .ai_drafts import apply_draft, dismiss_draft, edit_draft, list_drafts
 from .context_builder import build_context
 from .data_pipeline import refresh_day
+from .database import connect
 from .learning import (
     delete_decision, delete_feedback, disable_pattern, learning_summary, list_feedback,
     save_feedback,
@@ -44,7 +45,7 @@ from .google_calendar import (
 from .storage import load_goals, new_goal, save_goals
 
 
-app = FastAPI(title="Tool Calendar", version="0.4.0")
+app = FastAPI(title="Tool Calendar", version="0.4.1")
 app.add_middleware(
     SessionMiddleware,
     secret_key=os.environ.get("SESSION_SECRET") or secrets.token_urlsafe(32),
@@ -170,7 +171,7 @@ def health() -> dict[str, Any]:
         "ok": True,
         "timezone": TIME_ZONE.key,
         "ai_available": bool(os.environ.get("OPENAI_API_KEY")),
-        "version": "0.4.0",
+        "version": "0.4.1",
     }
 
 
@@ -571,6 +572,24 @@ def approve_ai_draft(draft_id: str) -> dict[str, Any]:
         return apply_draft(draft_id)
     except Exception as exc:
         raise api_error(exc) from exc
+
+
+@app.get("/api/learning/events")
+def learning_events(day: date) -> dict[str, Any]:
+    """Only a small list of cached Tasks events used for feedback; no Calendar browse UI."""
+    with connect() as conn:
+        rows = conn.execute("""
+            SELECT calendar_id,event_id,title,start_at,end_at
+            FROM calendar_events
+            WHERE day=? AND title!='(Bận)' AND all_day=0
+              AND start_at IS NOT NULL AND end_at IS NOT NULL
+            ORDER BY start_at,event_id LIMIT 100
+        """, (day.isoformat(),)).fetchall()
+    return {"items": [
+        {"calendar_id": row["calendar_id"], "event_id": row["event_id"],
+         "title": row["title"], "start": row["start_at"], "end": row["end_at"]}
+        for row in rows
+    ]}
 
 
 @app.get("/api/learning/summary")

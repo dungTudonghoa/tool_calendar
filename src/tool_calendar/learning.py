@@ -113,22 +113,12 @@ def _rebuild(conn) -> None:
              count, wins, confidence, int(previous.get(fingerprint, False)), now_iso()))
 
 
-def save_feedback(calendar_id: str, event_id: str, day: date, event: dict,
-                  result: str, todo_quality: str, reason: str,
-                  actual_minutes: int | None = None) -> dict:
-    """Review the confirmed Google event and save explicit local feedback only."""
-    if (result not in RESULTS or todo_quality not in QUALITIES
-            or reason not in REASONS):
-        raise ValueError("Giá trị đánh giá không hợp lệ.")
-    if actual_minutes is not None and not 0 <= actual_minutes <= 1440:
-        raise ValueError("Thời gian thực tế phải trong khoảng 0–1440 phút.")
-    if (not calendar_id or not event_id or len(calendar_id) > 320 or
-            len(event_id) > 320 or event.get("id") != event_id or
-            event.get("status") == "cancelled"):
+
+def _checked_feedback_event(event_id: str, day: date, event: dict) -> tuple:
+    if event.get("id") != event_id or event.get("status") == "cancelled":
         raise ValueError("Không tìm thấy sự kiện hợp lệ để đánh giá.")
-    start = event.get("start", {})
-    end = event.get("end", {})
-    start_iso, end_iso = start.get("dateTime"), end.get("dateTime")
+    start_iso = event.get("start", {}).get("dateTime")
+    end_iso = event.get("end", {}).get("dateTime")
     if not start_iso or not end_iso:
         raise ValueError("Chỉ đánh giá sự kiện có thời lượng rõ ràng.")
     started = datetime.fromisoformat(start_iso.replace("Z", "+00:00")).astimezone(TIME_ZONE)
@@ -143,41 +133,70 @@ def save_feedback(calendar_id: str, event_id: str, day: date, event: dict,
     title = str(event.get("summary") or "Không tên")[:180]
     description = str(event.get("description") or "")[:3000]
     clean = re.search(r"(?m)^Kq:\s*(.+)$", description)
-    outcome = clean.group(1)[:450] if clean else title
+    return title, description, clean.group(1)[:450] if clean else title, minutes
+
+
+def _execution_for_feedback(conn, calendar_id: str, event_id: str,
+                            day: date, details: tuple) -> str:
+    title, description, outcome, minutes = details
+    existing = conn.execute("""SELECT * FROM task_execution
+        WHERE calendar_id=? AND event_id=? AND day=?""",
+        (calendar_id, event_id, day.isoformat())).fetchone()
+    eid = existing["id"] if existing else uuid4().hex
+    if existing is None:
+        conn.execute("""INSERT INTO task_execution
+            (id,calendar_id,event_id,day,title,category,outcome,
+            approved_description,initial_description,planned_minutes,
+            source_draft_id,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (eid, calendar_id, event_id, day.isoformat(), title,
+             category_of(title, outcome), outcome, description, None,
+             minutes, None, now_iso()))
+    else:
+        # Preserve the human-approved Todo snapshot instead of replacing evidence.
+        conn.execute("""UPDATE task_execution SET title=?,category=?,outcome=?,
+            planned_minutes=?,approved_description=CASE
+            WHEN approved_description='' THEN ? ELSE approved_description END
+            WHERE id=?""",
+            (title, category_of(title, outcome), outcome, minutes, description, eid))
+    return eid
+
+
+def _save_feedback_row(conn, execution_id: str, result: str,
+                       todo_quality: str, reason: str,
+                       actual_minutes: int | None) -> tuple[str, bool]:
+    previous = conn.execute(
+        "SELECT id FROM task_feedback WHERE execution_id=?", (execution_id,)).fetchone()
+    fid = previous["id"] if previous else uuid4().hex
+    conn.execute("""INSERT INTO task_feedback
+        (id,execution_id,result,todo_quality,reason,actual_minutes,recorded_at)
+        VALUES(?,?,?,?,?,?,?)
+        ON CONFLICT(execution_id) DO UPDATE SET result=excluded.result,
+        todo_quality=excluded.todo_quality,reason=excluded.reason,
+        actual_minutes=excluded.actual_minutes,recorded_at=excluded.recorded_at""",
+        (fid, execution_id, result, todo_quality, reason, actual_minutes, now_iso()))
+    return fid, previous is not None
+
+
+def save_feedback(calendar_id: str, event_id: str, day: date, event: dict,
+                  result: str, todo_quality: str, reason: str,
+                  actual_minutes: int | None = None) -> dict:
+    """Review confirmed Google event and save explicit local evidence only."""
+    if (result not in RESULTS or todo_quality not in QUALITIES
+            or reason not in REASONS):
+        raise ValueError("Giá trị đánh giá không hợp lệ.")
+    if actual_minutes is not None and not 0 <= actual_minutes <= 1440:
+        raise ValueError("Thời gian thực tế phải trong khoảng 0–1440 phút.")
+    if not calendar_id or not event_id or len(calendar_id) > 320 or len(event_id) > 320:
+        raise ValueError("Không tìm thấy sự kiện hợp lệ để đánh giá.")
+    details = _checked_feedback_event(event_id, day, event)
     with connect() as conn:
-        existing = conn.execute("""SELECT * FROM task_execution
-            WHERE calendar_id=? AND event_id=? AND day=?""",
-            (calendar_id, event_id, day.isoformat())).fetchone()
-        eid = existing["id"] if existing else uuid4().hex
-        if existing is None:
-            conn.execute("""INSERT INTO task_execution
-                (id,calendar_id,event_id,day,title,category,outcome,
-                approved_description,initial_description,planned_minutes,
-                source_draft_id,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (eid, calendar_id, event_id, day.isoformat(), title,
-                 category_of(title, outcome), outcome, description, None,
-                 minutes, None, now_iso()))
-        else:
-            # Preserve the human-approved four-Todo snapshot if it exists.
-            conn.execute("""UPDATE task_execution SET title=?,category=?,outcome=?,
-                planned_minutes=?,approved_description=CASE
-                WHEN approved_description='' THEN ? ELSE approved_description END
-                WHERE id=?""",
-                (title, category_of(title, outcome), outcome, minutes, description, eid))
-        previous = conn.execute(
-            "SELECT id FROM task_feedback WHERE execution_id=?", (eid,)).fetchone()
-        fid = previous["id"] if previous else uuid4().hex
-        conn.execute("""INSERT INTO task_feedback
-            (id,execution_id,result,todo_quality,reason,actual_minutes,recorded_at)
-            VALUES(?,?,?,?,?,?,?)
-            ON CONFLICT(execution_id) DO UPDATE SET result=excluded.result,
-            todo_quality=excluded.todo_quality,reason=excluded.reason,
-            actual_minutes=excluded.actual_minutes,recorded_at=excluded.recorded_at""",
-            (fid, eid, result, todo_quality, reason, actual_minutes, now_iso()))
+        eid = _execution_for_feedback(conn, calendar_id, event_id, day, details)
+        fid, replaced = _save_feedback_row(conn, eid, result, todo_quality,
+                                           reason, actual_minutes)
         _rebuild(conn)
         _audit(conn, "feedback_saved", fid, {
             "result": result, "quality": todo_quality, "reason": reason,
-            "replaces_previous": previous is not None})
+            "replaces_previous": replaced})
     return {"saved": True, "feedback_id": fid}
 
 
@@ -251,6 +270,45 @@ def list_feedback(limit: int = 30) -> list[dict]:
             ORDER BY f.recorded_at DESC LIMIT ?""", (min(max(limit, 1), 100),))]
 
 
+
+def _learning_evidence(feedback: list[dict], decisions: list[dict]) -> dict:
+    durations: dict[str, list[float]] = defaultdict(list)
+    edited = 0
+    for row in feedback:
+        if (row["actual_minutes"] is not None and row["planned_minutes"] and
+                row["planned_minutes"] > 0):
+            durations[row["category"]].append(
+                row["actual_minutes"] / row["planned_minutes"])
+        if (row["initial_description"] is not None and
+                row["initial_description"].strip() != row["approved_description"].strip()):
+            edited += 1
+    duration_hints = [{
+        "category": category, "samples": len(values),
+        "median_actual_to_planned": round(median(values), 2),
+    } for category, values in sorted(durations.items()) if len(values) >= MIN_EVIDENCE]
+    by_category: dict[str, Counter] = defaultdict(Counter)
+    for decision in decisions:
+        by_category[decision["category"]][decision["decision"]] += 1
+    priority_hints = [{
+        "category": category, "decisions": sum(counts.values()),
+        "approval_rate": round(counts["approved"] / sum(counts.values()), 2),
+        "note": "Past acceptance frequency, not proof of importance",
+    } for category, counts in sorted(by_category.items())
+      if sum(counts.values()) >= MIN_EVIDENCE]
+    return {"duration_hints": duration_hints, "priority_hints": priority_hints,
+            "edited_ai_drafts_count": edited}
+
+
+def _usable_patterns(patterns: list[dict]) -> list[dict]:
+    return [{
+        "fingerprint": p["fingerprint"], "category": p["category"],
+        "steps": json.loads(p["steps_json"]), "example_title": p["example_title"],
+        "observed_count": p["observed_count"], "positive_count": p["positive_count"],
+        "confidence": p["confidence"], "disabled": bool(p["disabled"]),
+        "eligible": p["confidence"] != "insufficient" and not p["disabled"],
+    } for p in patterns]
+
+
 def learning_summary() -> dict:
     with connect() as conn:
         feedback = [dict(r) for r in conn.execute("""
@@ -266,36 +324,7 @@ def learning_summary() -> dict:
         decisions = [dict(r) for r in conn.execute(
             "SELECT draft_id,title,category,decision,decided_at "
             "FROM draft_decisions ORDER BY decided_at DESC")]
-    durations: dict[str, list[float]] = defaultdict(list)
-    edited = 0
-    for row in feedback:
-        if (row["actual_minutes"] is not None and row["planned_minutes"] and
-                row["planned_minutes"] > 0):
-            durations[row["category"]].append(
-                row["actual_minutes"] / row["planned_minutes"])
-        if (row["initial_description"] is not None and
-                row["initial_description"].strip() != row["approved_description"].strip()):
-            edited += 1
-    duration_hints = [{
-        "category": category, "samples": len(values),
-        "median_actual_to_planned": round(median(values), 2),
-    } for category, values in sorted(durations.items()) if len(values) >= MIN_EVIDENCE]
-    decisions_by_category: dict[str, Counter] = defaultdict(Counter)
-    for decision in decisions:
-        decisions_by_category[decision["category"]][decision["decision"]] += 1
-    priority_hints = [{
-        "category": category, "decisions": sum(counts.values()),
-        "approval_rate": round(counts["approved"] / sum(counts.values()), 2),
-        "note": "Past acceptance frequency, not proof of importance",
-    } for category, counts in sorted(decisions_by_category.items())
-      if sum(counts.values()) >= MIN_EVIDENCE]
-    usable = [{
-        "fingerprint": p["fingerprint"], "category": p["category"],
-        "steps": json.loads(p["steps_json"]), "example_title": p["example_title"],
-        "observed_count": p["observed_count"], "positive_count": p["positive_count"],
-        "confidence": p["confidence"], "disabled": bool(p["disabled"]),
-        "eligible": p["confidence"] != "insufficient" and not p["disabled"],
-    } for p in patterns]
+    usable = _usable_patterns(patterns)
     return {
         "feedback_count": len(feedback),
         "completed_count": sum(f["result"] == "done" for f in feedback),
@@ -304,11 +333,9 @@ def learning_summary() -> dict:
         "issue_counts": dict(Counter(f["reason"] for f in feedback if f["reason"] != "none")),
         "patterns": usable,
         "version_events": versions,
-        "duration_hints": duration_hints,
-        "priority_hints": priority_hints,
+        **_learning_evidence(feedback, decisions),
         "decisions_count": len(decisions),
         "recent_decisions": decisions[:15],
-        "edited_ai_drafts_count": edited,
         "rule": ">=3 explicit evaluations and >=75% done+good; feedback can be deleted",
         "data_note": "Missing Sheet efficiency is not success; no automatic weight training",
     }
