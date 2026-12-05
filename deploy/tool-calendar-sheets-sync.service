@@ -1,0 +1,12 @@
+[Unit]
+Description=Tool Calendar — append prior day's Tasks to December 2026 Google Sheet
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=__PROJECT_DIR__
+EnvironmentFile=__PROJECT_DIR__/.env
+ExecStart=__PROJECT_DIR__/.venv/bin/python -m tool_calendar.sheets_sync --apply
+StandardOutput=journal
+StandardError=journal

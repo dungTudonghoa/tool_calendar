@@ -1,0 +1,42 @@
+# Secrets, Google OAuth and local state
+credentials.json
+**/credentials.json
+token.json
+**/token.json
+.env
+.env.*
+!.env.example
+.streamlit/
+.streamlit/secrets.toml
+.config/
+data/goals.json
+data/goals.json.tmp
+data/sheets_sync_state.json
+data/sheets_sync_state.json.tmp
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+node_modules/
+
+# Interrupted atomic private writes must never enter commits
+**/.*.tmp
+
+# User-approved private task examples; never upload to GitHub
+data/todo_examples.json
+# Private SQLite cache and WAL/shm files (not source control)
+data/*.sqlite3
+data/*.sqlite3-wal
+data/*.sqlite3-shm
+data/ai_draft_input.json
+
+# Legacy React development files may remain locally, but V3 does not use them
+/src/frontend/
+
+# Locally backed-up Google Sheet cells (private source snapshots)
+data/sheet_*_backup_*.json

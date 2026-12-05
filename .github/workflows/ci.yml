@@ -1,0 +1,30 @@
+name: Tool Calendar validation
+on:
+  push:
+    branches: [main, feat/daily-smart-planner, feat/chatgpt-human-in-loop]
+  pull_request:
+
+jobs:
+  backend-and-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install app and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Python unittest suite
+        run: python -m unittest discover -s tests -v
+      - name: Python pytest suite
+        run: pytest -q tests
+
+  vanilla-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check only (no npm install or build)
+        run: node --check src/tool_calendar/static/app.js

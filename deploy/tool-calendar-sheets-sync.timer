@@ -1,0 +1,11 @@
+[Unit]
+Description=Tool Calendar - daily 00:10 Asia/Ho_Chi_Minh
+
+[Timer]
+# Server clock may use another zone, so the desired IANA zone is explicit.
+OnCalendar=*-*-* 00:10:00 Asia/Ho_Chi_Minh
+Persistent=true
+Unit=tool-calendar-sheets-sync.service
+
+[Install]
+WantedBy=timers.target

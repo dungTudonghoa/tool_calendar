@@ -1,0 +1,76 @@
+# Use cases — current V4.1 behavior
+
+**Executable contracts:** `src/tool_calendar/`, regression tests under `tests/`. Google Calendar is the place to browse actual scheduled work. The website does not offer a separate existing-event browser or manual new-goal planner.
+
+## UC-01 — Prepare today's context for ChatGPT
+
+**Actor:** human. **Prerequisites:** local backend running, Google OAuth connected.
+
+1. Open `http://127.0.0.1:8000/` and choose the target date.
+2. Click **Chuẩn bị dữ liệu**.
+3. The server uses Google Calendar and Sheets READ requests to refresh the local SQLite snapshot.
+4. The Context Builder returns a short, bounded day plan input and validated learning observations.
+5. The web UI shows the refresh result; it does not create a Google event.
+
+**Exceptions:** OAuth unavailable => show an error; Sheet date mismatch => show a warning; missing human-entered efficiency => keep unknown rather than zero.
+
+## UC-02 — Ask ChatGPT Web to propose tasks
+
+**Actor:** human and ChatGPT Web, with authorised Remote Desktop Commander.
+
+1. Copy the predefined instruction from **Đề xuất & duyệt** and paste it into the connected ChatGPT Web conversation.
+2. ChatGPT requests `python -m tool_calendar.bridge refresh/context --day YYYY-MM-DD` through Remote Desktop Commander.
+3. ChatGPT reads only the bounded context and relevant, evidence-validated prior learning.
+4. ChatGPT chooses 1–3 tasks and prepares **exactly 4 short Todo actions per task**.
+5. The authorised remote CLI receives a private chmod-600 JSON file and calls `bridge stage --file ...`.
+6. The website loads drafts from SQLite for human review.
+
+**Exceptions:** cached calendar source not available => reject staging; invalid title, calendar, time or Todo count => reject with a validation error. **Staging is local-only**, never a Google write. The browser cannot directly call ChatGPT Web without the connected conversation.
+
+## UC-03 — Approve or decline a staged task
+
+**Actor:** human.
+
+1. Select a pending ChatGPT proposal in the website.
+2. Optionally edit its short `Kq:`/`Todo:` description.
+3. Click **Duyệt & ghi Calendar** and confirm explicitly; alternatively choose **Không chọn gợi ý**.
+4. FastAPI validates the current Google event's title, description and time or checks writable calendar/busy windows for a new event.
+5. Only after passing validations is Calendar created or edited; show the returned event link if available.
+6. Store the approval/rejection signal separately as learning preference evidence.
+
+**Exceptions:** stale original event, conflicting time, expired start or unavailable OAuth => no success claim; replaying an already applied draft is rejected. Declining a draft never changes Google.
+
+## UC-04 — Evaluate a completed task
+
+**Actor:** human.
+
+1. Open **Vòng tự học**, pick a date with cached Tasks events (use **Chuẩn bị dữ liệu** if cache is missing).
+2. Select the compact event entry and record outcome, Todo usefulness, possible issue and optional actually spent minutes.
+3. The server fetches the real Google event read-only to validate the entry.
+4. Store evidence in SQLite and rebuild local learned patterns.
+5. View summary and disable an unhelpful pattern, delete a feedback record or remove an approval/rejection signal to reverse its influence.
+
+**Exceptions:** missing event or disconnected Google => reject feedback without asserting completion. No feedback operation writes Calendar or Sheets.
+
+## UC-05 — Append previous day's work journal to Sheets
+
+**Actor:** local, explicitly installed systemd timer (independent of the web).
+
+1. At the configured daily schedule, the sync process identifies dates not yet logged.
+2. It reads timed Tasks Calendar events and deduplicates by `sync_key`.
+3. It appends A–D and F–H to the configured December 2026 tab.
+4. Column E (`Hiệu suất`) remains exclusively human-entered.
+5. On successful Google acknowledgment, advance the local checkpoint.
+
+**Exceptions:** OAuth missing or Google errors => fail without inventing success; the persistent timer can catch up after the computer resumes. Next month requires separate Sheet mapping and approval.
+
+## Historical compatibility (not current user-facing UI)
+
+The backend still exposes legacy goal, planner, copy/enrich endpoints. They are intentionally retained for compatibility and tested behavior, **not available as manual website screens**. Removing them would be a separate change requiring approval and its own ADR.
+
+## Non-goals
+
+- No automatic model invocation solely from opening the local website.
+- No OpenAI API requirement and no second login to ChatGPT in the browser.
+- No Google Tasks item synchronization or completion inference from scheduling.
+- No public Internet exposure of the local single-user FastAPI instance.
