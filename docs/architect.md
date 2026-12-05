@@ -63,7 +63,7 @@ Learning: only explicit evaluations about actual outcomes support promoting repe
 - Ingestion, context and `bridge stage` **do not write Google**.
 - A user-confirmed UI request must pass origin/header checks, source freshness, overlap and permission checks before a Calendar API write.
 - Calendar descriptions contain `Kq:`, `Todo:` and exactly four `- ` actions.
-- The separate already-authorized Sheets journal may append rows; it **never writes human-owned column E**.
+- The separate already-authorized Sheets journal may append rows; it **never writes human-owned column E**. The Data screen also exposes an explicitly confirmed `POST /api/sheets/sync` for the selected December 2026 day; it reuses the same idempotent journal writer, does not advance the nightly timer checkpoint, and does not imply tasks were completed.
 - Do not expose this localhost server on a public interface without a separately approved security design.
 
 ## Boundaries and rationale

@@ -85,6 +85,38 @@ def test_sheets_status_is_read_only_and_does_not_assume_timer_active():
             assert client.get("/api/sheets/status").json()["last_synced_date"] == "2026-12-04"
 
 
+def test_calendar_to_sheet_sync_writes_only_after_explicit_request():
+    with (patch("tool_calendar.api.connected_service", return_value="calendar"),
+          patch("tool_calendar.api.get_sheets_service", return_value="sheets"),
+          patch("tool_calendar.api.resolve_task_calendar_ids", return_value=["Tasks"]),
+          patch("tool_calendar.api.sync_day", return_value={
+              "day": "2026-12-03", "source_events": 3, "new_rows": 2,
+              "applied": True,
+          }) as sync):
+        response = client.post("/api/sheets/sync", json={"day": "2026-12-03"})
+    assert response.status_code == 200, response.text
+    assert response.json()["new_rows"] == 2
+    sync.assert_called_once_with("calendar", "sheets", ["Tasks"],
+                                 __import__("datetime").date(2026, 12, 3), apply=True)
+
+
+def test_calendar_to_sheet_rejects_future_and_outside_tab():
+    with patch("tool_calendar.api.connected_service") as connected:
+        invalid = client.post("/api/sheets/sync", json={"day": "2027-01-01"})
+        future = client.post("/api/sheets/sync", json={"day": "2099-12-05"})
+        assert invalid.status_code == 400
+        assert future.status_code == 400
+        connected.assert_not_called()
+
+
+def test_calendar_to_sheet_does_not_write_if_google_is_disconnected():
+    with (patch("tool_calendar.api.get_service", side_effect=RuntimeError("offline")),
+          patch("tool_calendar.api.sync_day") as sync):
+        response = client.post("/api/sheets/sync", json={"day": "2026-12-03"})
+    assert response.status_code == 401
+    sync.assert_not_called()
+
+
 def test_mutation_rejected_without_csrf_header():
     response = TestClient(app).post("/api/goals", json={
         "title": "Không được thêm", "outcome": "Thử nghiệm",

@@ -187,6 +187,21 @@ Draft edits may update the proposed title before confirmation. For existing even
 
 Review UI validates edited titles and optional start/end time (`start_at`, `end_at`, timezone-aware, only for new drafts) in SQLite, then runs Google read-only preflight **before** the human confirmation prompt. A detected Calendar conflict explains its time window so the human can reschedule; only the separate `apply` request may write Google. Preflight is advisory: apply re-checks live Google state to prevent races. An approval popup alone does not mean the write succeeded; success requires `applied=true` from the API.
 
+### Explicit Calendar → Sheets manual sync
+
+`POST /api/sheets/sync` accepts `{"day":"2026-12-05"}` with the same
+localhost mutation header and trusted Origin rules as other POST routes.
+The selected day must be December 2026 and cannot be in the future
+(Asia/Ho_Chi_Minh). The server uses the configured `Tasks` Calendar and
+December Sheet, reads existing `sync_key` values and writes only absent
+timed event/day rows. It preserves the human-owned E column and returns
+`day`, `source_events`, `new_rows`, `start_row`, `applied`, `sheet_id`.
+The browser requires explicit user confirmation before POST. It does not
+update the independent nightly sync checkpoint or certify task completion.
+Google auth failure returns 401; invalid dates/configuration return 400;
+upstream failures return a generic 502. The distinct
+`POST /api/data/refresh` remains Google read-only.
+
 ### Clipboard import without Remote Desktop Commander
 
 The browser's **Copy context + prompt** button reads the cached bounded context and a writable target Calendar ID, then copies a structured ChatGPT request. The user pastes it into ChatGPT Web, copies the JSON reply into the import textarea, and clicks **Import JSON**. The backend calls the same validated `stage_proposals` logic as the trusted bridge CLI. Import remains subject to the 5-total-daily-task rule and all snapshot/4-Todo/timezone checks. It never calls Google write APIs. Only a distinct human-confirmed **apply** call can write Google Calendar. Keep the backend bound to loopback.

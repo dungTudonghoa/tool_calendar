@@ -1,12 +1,13 @@
 """No Google account or spreadsheet mutations during tests."""
 from datetime import date, datetime
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
 from tool_calendar.sheet_layout import legacy_repair_requests
 from tool_calendar.sheets_sync import (
     LogEntry, append_start_row, build_requests, completed_day, dates_to_sync, event_log,
-    sheet_serial,
+    sheet_serial, sync_day,
 )
 
 
@@ -115,6 +116,39 @@ class SheetSyncTests(TestCase):
         self.assertEqual(len(rewrite["rows"]), 6)
         self.assertIn('D23*E23', rewrite["rows"][0]["values"][0]
                       ["userEnteredValue"]["formulaValue"])
+
+    def test_manual_sync_appends_only_unseen_keys(self):
+        sheet = MagicMock()
+        entries = [
+            LogEntry("known", "Existing", date(2026, 12, 4), 45, "sync_key=known"),
+            LogEntry("new", "New", date(2026, 12, 4), 60, "sync_key=new"),
+        ]
+        with (patch("tool_calendar.sheets_sync.collect_entries", return_value=entries),
+              patch("tool_calendar.sheets_sync.inspect_target", return_value=(123, 100)),
+              patch("tool_calendar.sheets_sync.existing_rows",
+                    return_value=([["existing"]], {"known"}))):
+            result = sync_day(object(), sheet, ["Tasks"], date(2026, 12, 4), True)
+        self.assertEqual(result["source_events"], 2)
+        self.assertEqual(result["new_rows"], 1)
+        call = sheet.spreadsheets.return_value.batchUpdate.call_args
+        self.assertIsNotNone(call)
+        changes = call.kwargs["body"]["requests"]
+        writes = [r["updateCells"] for r in changes if "updateCells" in r]
+        self.assertEqual(writes[-2]["rows"][0]["values"][1]
+                         ["userEnteredValue"]["stringValue"], "New")
+        self.assertTrue(all(w["start"]["columnIndex"] != 4 for w in writes))
+
+    def test_manual_sync_replay_does_not_duplicate(self):
+        sheet = MagicMock()
+        entry = LogEntry("already", "Existing", date(2026, 12, 4),
+                         45, "sync_key=already")
+        with (patch("tool_calendar.sheets_sync.collect_entries", return_value=[entry]),
+              patch("tool_calendar.sheets_sync.inspect_target", return_value=(123, 100)),
+              patch("tool_calendar.sheets_sync.existing_rows",
+                    return_value=([["existing"]], {"already"}))):
+            result = sync_day(object(), sheet, ["Tasks"], date(2026, 12, 4), True)
+        self.assertEqual(result["new_rows"], 0)
+        sheet.spreadsheets.return_value.batchUpdate.assert_not_called()
 
     def test_no_rows_no_requests(self):
         self.assertEqual(build_requests([], 21, 998), [])

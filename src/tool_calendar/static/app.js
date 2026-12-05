@@ -203,6 +203,29 @@ async function refreshData() {
   await loadContext();
   alertUser('Đã đọc và lưu dữ liệu vào SQLite. Không có thao tác ghi Google.');
 }
+async function syncCalendarToSheet() {
+  const button = $('sync-calendar-sheet');
+  const day = dayInput.value;
+  if (!confirmWrite('Ghi các công việc từ lịch Tasks ngày ' + day +
+    ' vào Google Sheet Tháng 12 (2026)? Công việc đã ghi sẽ được bỏ qua.')) return;
+  button.disabled = true;
+  $('sync-status').textContent = 'Đang đồng bộ Calendar → Google Sheet…';
+  try {
+    const result = await post('/api/sheets/sync', { day });
+    const message = 'Ngày ' + day + ': ' + result.source_events +
+      ' sự kiện Calendar, đã thêm ' + result.new_rows +
+      ' công việc mới vào Google Sheet.' +
+      (result.new_rows ? ' Bấm “Đọc lại” để cập nhật SQLite.' :
+        ' Không có công việc mới cần thêm.');
+    $('sync-status').textContent = message;
+    alertUser(message);
+  } catch (error) {
+    $('sync-status').textContent = 'Đồng bộ thất bại. Kiểm tra Google kết nối và cấu hình Sheet.';
+    throw error;
+  } finally {
+    button.disabled = false;
+  }
+}
 async function loadFeedbackEvents() {
   const result = await request('/api/learning/events?day=' + enc(dayInput.value));
   state.feedbackEvents = result.items || [];
@@ -444,6 +467,7 @@ async function init() {
 }
 $('refresh-drafts').addEventListener('click', () => run(loadDrafts));
 $('refresh-data').addEventListener('click', () => run(refreshData));
+$('sync-calendar-sheet').addEventListener('click', () => run(syncCalendarToSheet));
 $('context-copy').addEventListener('click', () => run(() =>
   copyText(JSON.stringify(state.context || {}))));
 dayInput.addEventListener('change', () => run(async () => {
