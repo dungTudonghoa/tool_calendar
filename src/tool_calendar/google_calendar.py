@@ -110,20 +110,29 @@ def enrich_existing_event(
     event_id: str,
     block: str,
     expected_description: str,
+    title: str | None = None,
+    expected_title: str | None = None,
 ) -> dict[str, Any]:
     """Preserve event metadata and external notes; protect against stale edits."""
     if not valid_todo_description(block):
         raise ValueError("Nội dung cần Kq: / Todo: và đúng 4 dòng '- '.")
     event = service.events().get(calendarId=calendar_id, eventId=event_id).execute()
     actual = event.get("description") or ""
+    if expected_title is not None and event.get("summary", "") != expected_title:
+        raise ValueError("Tên sự kiện đã thay đổi trên Google; tải lại trước khi cập nhật.")
     if actual != expected_description:
         raise ValueError("Mô tả sự kiện đã thay đổi. Tải lại trước khi cập nhật.")
     updated = merge_description(actual, block)
-    if updated == actual:
+    body = {}
+    if updated != actual:
+        body["description"] = updated
+    if title is not None and title != event.get("summary", ""):
+        body["summary"] = title
+    if not body:
         return event
     response = service.events().patch(
         calendarId=calendar_id, eventId=event_id,
-        body={"description": updated}, sendUpdates="none",
+        body=body, sendUpdates="none",
     ).execute()
     # Preserve original title for local approved-example learning if the API
     # responds with a minimal patch resource containing only changed fields.

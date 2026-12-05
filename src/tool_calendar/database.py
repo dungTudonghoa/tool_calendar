@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS ai_drafts (
   kind TEXT NOT NULL CHECK(kind IN ('existing','new')),
   calendar_id TEXT NOT NULL, event_id TEXT,
   title TEXT NOT NULL, outcome TEXT NOT NULL,
+  source_title TEXT,
   start_at TEXT NOT NULL, end_at TEXT NOT NULL,
   description TEXT NOT NULL, expected_description TEXT,
   status TEXT NOT NULL DEFAULT 'proposed'
@@ -143,6 +144,12 @@ def connect(path: Path | None = None) -> Iterator[sqlite3.Connection]:
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA journal_mode=WAL")
         connection.executescript(SCHEMA)
+        # Non-destructive migration for drafts created before title editing.
+        columns = {r["name"] for r in connection.execute("PRAGMA table_info(ai_drafts)")}
+        if "source_title" not in columns:
+            connection.execute("ALTER TABLE ai_drafts ADD COLUMN source_title TEXT")
+        connection.execute("""UPDATE ai_drafts SET source_title=title
+            WHERE kind='existing' AND source_title IS NULL""")
         yield connection
         connection.commit()
     except BaseException:

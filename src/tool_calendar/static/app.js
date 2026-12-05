@@ -49,6 +49,7 @@ async function run(action) {
 const post = (path, body) => request(path, 'POST', body);
 const patch = (path, body) => request(path, 'PATCH', body);
 const enc = encodeURIComponent;
+function confirmWrite(message) { return window.confirm(message); }
 
 function tab(name) {
   document.querySelectorAll('[data-panel]').forEach(panel =>
@@ -85,7 +86,14 @@ function renderDrafts() {
     const card = n('article', 'draft-card');
     card.append(n('span', 'kind', draft.kind === 'existing' ?
       'Cập nhật sự kiện đã có' : 'Tạo sự kiện mới'));
-    card.append(n('h4', '', draft.title));
+    const titleField = n('label', 'draft-title-label', 'Tên sự kiện (có thể sửa)');
+    const titleInput = n('input', 'draft-title-input');
+    titleInput.type = 'text';
+    titleInput.maxLength = 180;
+    titleInput.value = draft.title;
+    titleInput.setAttribute('aria-label', 'Tên sự kiện đề xuất');
+    titleField.append(titleInput);
+    card.append(titleField);
     card.append(paragraph(localTime(draft.start_at) + '–' + localTime(draft.end_at) +
       ' · ' + draft.day));
     const textarea = n('textarea');
@@ -96,12 +104,16 @@ function renderDrafts() {
     copy.addEventListener('click', () => run(() => copyText(textarea.value)));
     const approve = n('button', 'button primary', '✓ Duyệt & ghi Calendar');
     approve.addEventListener('click', () => run(async () => {
+      const newTitle = titleInput.value.trim();
+      if (!newTitle || newTitle.length > 180) {
+        throw new Error('Tên sự kiện phải có từ 1 đến 180 ký tự.');
+      }
       if (!confirmWrite('Bạn xác nhận cho phép ' +
-        (draft.kind === 'existing' ? 'sửa mô tả sự kiện' : 'tạo sự kiện mới') +
+        (draft.kind === 'existing' ? 'cập nhật sự kiện' : 'tạo sự kiện mới') +
         ' trên Google Calendar?')) return;
-      if (textarea.value !== draft.description) {
+      if (textarea.value !== draft.description || newTitle !== draft.title) {
         await patch('/api/ai/drafts/' + enc(draft.id), {
-          description: textarea.value });
+          title: newTitle, description: textarea.value });
       }
       approve.disabled = true;
       try {

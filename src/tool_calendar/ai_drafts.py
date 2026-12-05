@@ -64,7 +64,7 @@ def _draft_values(conn, day: date, item: dict, valid_calendars: set[str]) -> tup
             not 20 <= duration <= 480 or int(duration) != duration):
         raise ValueError("Ngày/giờ hoặc thời lượng không hợp lệ (20–480 phút).")
     return (uuid4().hex, day.isoformat(), kind, cid, event_id,
-            title, outcome, start.isoformat(), end.isoformat(),
+            title, outcome, title if kind == "existing" else None, start.isoformat(), end.isoformat(),
             desc, expected, "proposed", now_iso(), now_iso())
 
 
@@ -77,12 +77,12 @@ def stage_proposals(day: date, items: list[dict]) -> list[str]:
             "SELECT calendar_id FROM calendar_snapshots WHERE day=?", (day.isoformat(),))}
         drafts = [_draft_values(conn, day, item, allowed) for item in items]
         conn.executemany("""INSERT INTO ai_drafts
-            (id,day,kind,calendar_id,event_id,title,outcome,start_at,end_at,
+            (id,day,kind,calendar_id,event_id,title,outcome,source_title,start_at,end_at,
             description,expected_description,status,created_at,updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", drafts)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", drafts)
         conn.executemany("""INSERT INTO draft_initials
             (draft_id,initial_description,created_at) VALUES(?,?,?)""",
-            [(row[0], row[9], now_iso()) for row in drafts])
+            [(row[0], row[10], now_iso()) for row in drafts])
     return [row[0] for row in drafts]
 
 
@@ -99,14 +99,15 @@ def list_drafts(day: date) -> list[dict]:
 def _apply_existing(service, row: dict) -> dict:
     event = service.events().get(
         calendarId=row["calendar_id"], eventId=row["event_id"]).execute()
-    if (event.get("summary") or "") != row["title"]:
+    if (event.get("summary") or "") != (row["source_title"] or row["title"]):
         raise ValueError("Tiêu đề sự kiện đã thay đổi, vui lòng lập đề xuất mới.")
     start = _date_time(event.get("start", {}).get("dateTime", ""))
     end = _date_time(event.get("end", {}).get("dateTime", ""))
     if start.isoformat() != row["start_at"] or end.isoformat() != row["end_at"]:
         raise ValueError("Khung giờ sự kiện đã thay đổi, vui lòng lập đề xuất mới.")
     return enrich_existing_event(service, row["calendar_id"], row["event_id"],
-                                 row["description"], row["expected_description"])
+                                 row["description"], row["expected_description"],
+                                 title=row["title"], expected_title=row["source_title"] or row["title"])
 
 
 def _apply_new(service, row: dict) -> dict:
@@ -130,14 +131,21 @@ def _apply_new(service, row: dict) -> dict:
                            proposal_for(goal, start), row["description"])
 
 
-def edit_draft(draft_id: str, description: str) -> bool:
-    """Human can edit all four TODOs before the final Calendar confirmation."""
+def edit_draft(draft_id: str, description: str, title: str | None = None) -> bool:
+    """Edit private draft text/title; source title stays immutable for stale checks."""
     if not valid_todo_description(description) or len(description) > 16000:
         raise ValueError("Mô tả phải gồm Kq và đúng 4 dòng Todo.")
+    if title is not None and (not title.strip() or len(title.strip()) > 180 or
+                              "\n" in title or "\r" in title):
+        raise ValueError("Tên sự kiện phải có từ 1 đến 180 ký tự trên một dòng.")
     with connect() as conn:
-        result = conn.execute("""UPDATE ai_drafts SET description=?,updated_at=?
-            WHERE id=? AND status='proposed'""",
-            (description, now_iso(), draft_id))
+        if title is None:
+            result = conn.execute("""UPDATE ai_drafts SET description=?,updated_at=?
+                WHERE id=? AND status='proposed'""", (description, now_iso(), draft_id))
+        else:
+            result = conn.execute("""UPDATE ai_drafts SET title=?,description=?,updated_at=?
+                WHERE id=? AND status='proposed'""",
+                (title.strip(), description, now_iso(), draft_id))
         if result.rowcount != 1:
             raise ValueError("Đề xuất không còn khả dụng để sửa.")
     return True
