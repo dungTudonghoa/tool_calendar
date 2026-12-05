@@ -36,6 +36,7 @@ class LogEntry:
     day: date
     minutes: int
     notes: str
+    start_time: datetime | None = None
 
 
 def local_bounds(day: date) -> tuple[datetime, datetime]:
@@ -59,7 +60,8 @@ def event_log(event: dict[str, Any], calendar_id: str, day: date) -> LogEntry | 
     source_key = calendar_id + "|" + event["id"] + "|" + day.isoformat()
     key = hashlib.sha256(source_key.encode()).hexdigest()[:24]
     notes = "Nguồn: Google Calendar; chưa xác minh hoàn thành; sync_key=" + key
-    return LogEntry(key, str(event.get("summary") or "(Không có tên)"), day, minutes, notes)
+    return LogEntry(key, str(event.get("summary") or "(Không có tên)"),
+                    day, minutes, notes, max(start, left))
 
 
 def resolve_task_calendar_ids(service: Any, explicit_ids: list[str]) -> list[str]:
@@ -82,7 +84,8 @@ def collect_entries(service: Any, calendar_ids: list[str], day: date) -> list[Lo
             entry = event_log(event, calendar_id, day)
             if entry:
                 collected.append(entry)
-    return sorted(collected, key=lambda e: (e.day, e.title, e.key))
+    return sorted(collected, key=lambda e: (
+        e.start_time or datetime.combine(e.day, time.min, TIME_ZONE), e.key))
 
 
 def get_sheets_service() -> Any:
@@ -123,6 +126,58 @@ def existing_rows(service: Any, row_count: int) -> tuple[list[list[str]], set[st
 def append_start_row(rows: list[list[str]]) -> int:
     """Use the first row after all existing data; never overwrite template sections."""
     return max((i + 1 for i, row in enumerate(rows) if any(str(c).strip() for c in row)), default=0) + 1
+
+
+def _sync_key(row: list[str]) -> str | None:
+    if len(row) < 8 or "sync_key=" not in str(row[7]):
+        return None
+    return str(row[7]).split("sync_key=", 1)[1].split()[0].strip()
+
+
+def _group_moves(group: list[tuple[int, str]], entries: dict[str, LogEntry]) -> list[dict]:
+    """Sort only A:H; full-row moves would corrupt the separate month grid in L:N."""
+    if len(group) < 2:
+        return []
+    original = [key for _, key in group]
+    desired = sorted(original, key=lambda key: (
+        entries[key].start_time or datetime.combine(entries[key].day, time.min, TIME_ZONE), key))
+    if original == desired:
+        return []
+    first, last = group[0][0], group[-1][0] + 1
+    order = {key: rank for rank, key in enumerate(desired, 1)}
+    return [
+        {"updateCells": {
+            "start": {"sheetId": TARGET_SHEET_ID, "rowIndex": first, "columnIndex": 0},
+            "rows": [{"values": [{"userEnteredValue": {"numberValue": order[key]}}]}
+                     for _, key in group], "fields": "userEnteredValue"}},
+        {"sortRange": {
+            "range": {"sheetId": TARGET_SHEET_ID, "startRowIndex": first,
+                      "endRowIndex": last, "startColumnIndex": 0, "endColumnIndex": 8},
+            "sortSpecs": [{"dimensionIndex": 0, "sortOrder": "ASCENDING"}]}},
+        {"updateCells": {
+            "start": {"sheetId": TARGET_SHEET_ID, "rowIndex": first, "columnIndex": 5},
+            "rows": [{"values": [
+                {"userEnteredValue": {"formulaValue":
+                    f'=IF(E{first + n + 1}="","",D{first + n + 1}*E{first + n + 1})'}},
+                {"userEnteredValue": {"formulaValue":
+                    f'=IF(E{first + n + 1}="","",D{first + n + 1}-F{first + n + 1})'}},
+            ]} for n in range(len(group))], "fields": "userEnteredValue"}},
+    ]
+
+
+def reorder_requests(rows: list[list[str]], entries: list[LogEntry]) -> list[dict]:
+    """Reorder only contiguous, recognized rows, moving entire rows incl. human E."""
+    by_key = {entry.key: entry for entry in entries}
+    requests: list[dict] = []
+    group: list[tuple[int, str]] = []
+    for index, row in enumerate([*rows, []]):
+        key = _sync_key(row)
+        if key in by_key:
+            group.append((index, key))
+        else:
+            requests.extend(_group_moves(group, by_key))
+            group = []
+    return requests
 
 
 def sheet_serial(day: date) -> int:
@@ -176,11 +231,13 @@ def sync_day(calendar: Any, sheets: Any, calendar_ids: list[str], day: date,
     rows, known = existing_rows(sheets, grid_rows)
     pending = [entry for entry in entries if entry.key not in known]
     starting = append_start_row(rows) + 1  # Leave one blank separator row.
-    if apply and pending:
-        requests = build_requests(pending, starting, grid_rows)
-        sheets.spreadsheets().batchUpdate(
-            spreadsheetId=SPREADSHEET_ID, body={"requests": requests}
-        ).execute()
+    if apply:
+        requests = reorder_requests(rows, entries)
+        requests.extend(build_requests(pending, starting, grid_rows))
+        if requests:
+            sheets.spreadsheets().batchUpdate(
+                spreadsheetId=SPREADSHEET_ID, body={"requests": requests}
+            ).execute()
     return {
         "day": day.isoformat(), "source_events": len(entries), "new_rows": len(pending),
         "start_row": starting, "applied": apply, "sheet_id": sheet_id,
