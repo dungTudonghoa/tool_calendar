@@ -96,6 +96,24 @@ function renderDrafts() {
     card.append(titleField);
     card.append(paragraph(localTime(draft.start_at) + '–' + localTime(draft.end_at) +
       ' · ' + draft.day));
+    let startInput = null;
+    let endInput = null;
+    if (draft.kind === 'new') {
+      const timeFields = n('div', 'draft-time-fields');
+      const startLabel = n('label', 'draft-title-label', 'Bắt đầu (giờ Việt Nam)');
+      const endLabel = n('label', 'draft-title-label', 'Kết thúc (giờ Việt Nam)');
+      startInput = n('input', 'draft-title-input');
+      endInput = n('input', 'draft-title-input');
+      startInput.type = endInput.type = 'datetime-local';
+      startInput.value = draft.start_at.slice(0, 16);
+      endInput.value = draft.end_at.slice(0, 16);
+      startLabel.append(startInput);
+      endLabel.append(endInput);
+      timeFields.append(startLabel, endLabel);
+      card.append(timeFields);
+    }
+    const cardStatus = n('p', 'draft-status');
+    cardStatus.setAttribute('role', 'status');
     const textarea = n('textarea');
     textarea.value = draft.description;
     textarea.setAttribute('aria-label', 'Chỉnh mô tả đề xuất');
@@ -108,17 +126,30 @@ function renderDrafts() {
       if (!newTitle || newTitle.length > 180) {
         throw new Error('Tên sự kiện phải có từ 1 đến 180 ký tự.');
       }
-      if (!confirmWrite('Bạn xác nhận cho phép ' +
-        (draft.kind === 'existing' ? 'cập nhật sự kiện' : 'tạo sự kiện mới') +
-        ' trên Google Calendar?')) return;
-      if (textarea.value !== draft.description || newTitle !== draft.title) {
-        await patch('/api/ai/drafts/' + enc(draft.id), {
-          title: newTitle, description: textarea.value });
+      const newStart = startInput ? startInput.value + ':00+07:00' : draft.start_at;
+      const newEnd = endInput ? endInput.value + ':00+07:00' : draft.end_at;
+      if ((startInput && !startInput.value) || (endInput && !endInput.value)) {
+        throw new Error('Hãy nhập đủ giờ bắt đầu và kết thúc.');
       }
       approve.disabled = true;
+      cardStatus.textContent = 'Đang kiểm tra quyền ghi và lịch trống trên Google…';
+      cardStatus.classList.remove('error');
       try {
+        if (textarea.value !== draft.description || newTitle !== draft.title ||
+            newStart !== draft.start_at || newEnd !== draft.end_at) {
+          await patch('/api/ai/drafts/' + enc(draft.id), {
+            title: newTitle, description: textarea.value,
+            ...(draft.kind === 'new' ? { start_at: newStart, end_at: newEnd } : {}) });
+        }
+        const check = await post('/api/ai/drafts/' + enc(draft.id) + '/preflight', {});
+        if (!check.ready) throw new Error('Google Calendar chưa sẵn sàng để ghi.');
+        cardStatus.textContent = 'Đã kiểm tra hợp lệ. Chờ xác nhận cuối cùng của bạn.';
+        if (!confirmWrite('Ghi ' + newTitle + ' lên Google Calendar (Tasks) ' +
+          (draft.kind === 'existing' ? '(cập nhật)' : '(tạo mới)') + '?')) return;
+        cardStatus.textContent = 'Đang ghi vào Google Calendar…';
         const result = await post('/api/ai/drafts/' + enc(draft.id) + '/apply', {});
-        alertUser('Đã ghi Google Calendar sau khi bạn xác nhận.');
+        if (!result.applied) throw new Error('Google Calendar chưa xác nhận ghi thành công.');
+        alertUser('Google Calendar đã xác nhận ghi sự kiện: ' + newTitle);
         if (result.event_url) {
           try {
             const target = new URL(result.event_url);
@@ -129,12 +160,15 @@ function renderDrafts() {
               link.rel = 'noopener noreferrer';
               $('notice').append(n('span', '', '  '), link);
             }
-          } catch { /* Some Calendar API responses omit a usable event URL. */ }
+          } catch { /* Not every API response has an event URL. */ }
         }
-        await Promise.all([loadDrafts(), loadFeedbackEvents(), loadLearning()]);
+        await Promise.allSettled([loadDrafts(), loadFeedbackEvents(), loadLearning()]);
       } catch (error) {
-        approve.disabled = false;
+        cardStatus.textContent = 'Không thể ghi: ' + (error.message || 'Lỗi không xác định');
+        cardStatus.classList.add('error');
         throw error;
+      } finally {
+        approve.disabled = false;
       }
     }));
     const reject = n('button', 'button subtle', 'Không chọn gợi ý');
@@ -145,7 +179,7 @@ function renderDrafts() {
       await Promise.all([loadDrafts(), loadLearning()]);
     }));
     actions.append(copy, reject, approve);
-    card.append(textarea, actions); box.append(card);
+    card.append(textarea, cardStatus, actions); box.append(card);
   }
 }
 async function loadDrafts() {

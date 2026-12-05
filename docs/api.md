@@ -161,6 +161,7 @@ The frontend is plain HTML/JS served at `/` by FastAPI.
 | GET | `/api/data/context?day=YYYY-MM-DD` | Bounded day snapshot (tasks, free slots, aggregate Sheet efficiency), no Google request |
 | GET | `/api/ai/drafts?day=YYYY-MM-DD` | List pending ChatGPT suggestions |
 | PATCH | `/api/ai/drafts/{id}` | Human edits proposed `{"title":"New event title","description":"Kq: ...\\nTodo:\\n- ..."}` (`title` optional) |
+| POST | `/api/ai/drafts/{id}/preflight` | **READ ONLY** live Google title/time/description, access and busy-window check; body `{}` |
 | POST | `/api/ai/drafts/{id}/apply` | Human-approved Google Calendar mutation; body `{}` |
 
 All local mutation APIs retain Origin + Host checks and require
@@ -182,3 +183,5 @@ analytics, leaving the original spreadsheet unchanged. User review of the
 source locale is still required.
 
 Draft edits may update the proposed title before confirmation. For existing events, SQLite preserves the original Google title separately and refuses approval if the source title or times change. No Google write occurs on PATCH.
+
+Review UI validates edited titles and optional start/end time (`start_at`, `end_at`, timezone-aware, only for new drafts) in SQLite, then runs Google read-only preflight **before** the human confirmation prompt. A detected Calendar conflict explains its time window so the human can reschedule; only the separate `apply` request may write Google. Preflight is advisory: apply re-checks live Google state to prevent races. An approval popup alone does not mean the write succeeded; success requires `applied=true` from the API.

@@ -352,3 +352,85 @@ def test_frontend_has_real_confirmation_and_editable_title():
     assert "function confirmWrite(message) { return window.confirm(message); }" in js
     assert "titleInput.value = draft.title" in js
     assert "title: newTitle, description: textarea.value" in js
+
+
+def test_new_draft_window_edit_and_existing_window_refusal():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        new = {"kind": "new", "calendar_id": "tasks", "title": "Kiểm thử",
+               "outcome": "Báo cáo", "start": "2099-12-05T09:00:00+07:00",
+               "end": "2099-12-05T11:00:00+07:00",
+               "todos": ["A", "B", "C", "D"]}
+        token_new, token_existing = stage_proposals(day, [new, valid_existing(day)])
+        description = next(x for x in list_drafts(day) if x["id"] == token_new)["description"]
+        assert edit_draft(token_new, description, start_at="2099-12-05T14:00:00+07:00",
+                          end_at="2099-12-05T16:00:00+07:00")
+        updated = next(x for x in list_drafts(day) if x["id"] == token_new)
+        assert updated["start_at"] == "2099-12-05T14:00:00+07:00"
+        with pytest.raises(ValueError, match="20–480"):
+            edit_draft(token_new, description, end_at="2099-12-05T23:30:00+07:00")
+        existing_description = next(x for x in list_drafts(day)
+                                    if x["id"] == token_existing)["description"]
+        with pytest.raises(ValueError, match="đã tồn tại"):
+            edit_draft(token_existing, existing_description,
+                       start_at="2099-12-05T15:00:00+07:00")
+
+
+def test_preflight_conflict_is_read_only_and_apply_gate_unchanged():
+    from tool_calendar.ai_drafts import preflight_draft
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        new = {"kind": "new", "calendar_id": "tasks", "title": "Kiểm thử",
+               "outcome": "Báo cáo", "start": "2099-12-05T09:00:00+07:00",
+               "end": "2099-12-05T11:00:00+07:00",
+               "todos": ["A", "B", "C", "D"]}
+        token = stage_proposals(day, [new])[0]
+        class ReadOnlyService:
+            pass
+        with (
+            patch("tool_calendar.ai_drafts.get_service", return_value=ReadOnlyService()),
+            patch("tool_calendar.ai_drafts.list_calendars", return_value=[
+                {"id": "tasks", "selected": True, "accessRole": "owner"}]),
+            patch("tool_calendar.ai_drafts.events_from_calendars", return_value=[{
+                "start": {"dateTime": "2099-12-05T09:30:00+07:00"},
+                "end": {"dateTime": "2099-12-05T10:00:00+07:00"}}]),
+            pytest.raises(ValueError, match="Trùng lịch 09:30–10:00"),
+        ):
+            preflight_draft(token)
+        with (
+            patch("tool_calendar.ai_drafts.get_service", return_value=ReadOnlyService()),
+            patch("tool_calendar.ai_drafts.list_calendars", return_value=[
+                {"id": "tasks", "selected": True, "accessRole": "owner"}]),
+            patch("tool_calendar.ai_drafts.events_from_calendars", return_value=[]),
+        ):
+            assert preflight_draft(token)["ready"] is True
+        assert list_drafts(day)[0]["status"] == "proposed"
+
+
+def test_preflight_api_validates_google_without_mutating_it():
+    from tool_calendar.api import app
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        token = stage_proposals(day, [valid_existing(day)])[0]
+        client = TestClient(app, headers={"X-Tool-Calendar-Request": "1"})
+        with patch("tool_calendar.api.preflight_draft",
+                   return_value={"ready": True, "kind": "existing"}) as checker:
+            result = client.post('/api/ai/drafts/' + token + '/preflight', json={})
+        assert result.status_code == 200 and result.json()['ready']
+        checker.assert_called_once_with(token)
+        assert list_drafts(day)[0]["status"] == "proposed"
+        bad = client.post('/api/ai/drafts/bad/preflight', json={})
+        assert bad.status_code == 400
+
+
+def test_frontend_checks_google_before_confirmation():
+    from tool_calendar.api import app
+    text = TestClient(app).get('/app.js').text
+    preflight = text.index("'/preflight'")
+    confirmation = text.index('if (!confirmWrite(')
+    application = text.index("'/apply'")
+    assert preflight < confirmation < application
+    assert "startInput.type = endInput.type = 'datetime-local'" in text

@@ -26,3 +26,8 @@ background:#f0edff;color:#6254bb}
 @media(max-width:770px){.history-entry{align-items:flex-start;flex-direction:column}}
 
 .draft-title-label{display:grid;gap:6px;margin:5px 0 10px;font-size:12px;font-weight:700;color:#586c82}.draft-title-input{width:100%;padding:10px 12px;border:1px solid #d8e1eb;border-radius:9px;background:#fbfcfe;color:#17273a;font-size:14px;font-weight:600}
+
+.draft-time-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.draft-card .draft-status{color:#546d8b;font-size:12px;font-weight:650;margin:8px 0}
+.draft-card .draft-status.error{color:#b13f32}
+@media(max-width:560px){.draft-time-fields{grid-template-columns:1fr}}
