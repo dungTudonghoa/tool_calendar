@@ -43,6 +43,7 @@ from .google_calendar import (
     events_from_calendars, get_service, list_calendars, list_events,
 )
 from .storage import load_goals, new_goal, save_goals
+from .sheets_sync import get_sheets_service, resolve_task_calendar_ids, sync_day
 
 
 app = FastAPI(title="Tool Calendar", version="0.4.1")
@@ -101,6 +102,10 @@ class RememberTodo(BaseModel):
 
 
 class DataRefresh(BaseModel):
+    day: date
+
+
+class SheetSyncInput(BaseModel):
     day: date
 
 
@@ -202,6 +207,22 @@ def sheets_status() -> dict[str, Any]:
         "configured": bool(link), "sheet_url": link,
         "last_synced_date": last_synced, "schedule": "00:10 Asia/Ho_Chi_Minh",
     }
+
+
+@app.post("/api/sheets/sync")
+def sheets_sync_now(payload: SheetSyncInput) -> dict[str, Any]:
+    """Explicit on-demand Calendar → Sheets write; independent of nightly checkpoint."""
+    today = datetime.now(TIME_ZONE).date()
+    if payload.day > today:
+        raise HTTPException(status_code=400, detail="Không thể đồng bộ ngày trong tương lai.")
+    if (payload.day.year, payload.day.month) != (2026, 12):
+        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ tab Tháng 12 (2026).")
+    calendar = connected_service()
+    try:
+        ids = resolve_task_calendar_ids(calendar, [])
+        return sync_day(calendar, get_sheets_service(), ids, payload.day, apply=True)
+    except Exception as exc:
+        raise api_error(exc) from exc
 
 
 @app.get("/api/auth/status")
