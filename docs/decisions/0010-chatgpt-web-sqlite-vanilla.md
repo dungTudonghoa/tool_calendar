@@ -16,7 +16,7 @@ is unnecessary for the personal, single-page scope.
 - Produce a compact daily context with free slots, titles, and aggregate
   efficiency (column E from Sheets remains user-controlled).
 - Let ChatGPT Web use connected Remote Desktop Commander to request context
-  and stage 1–3 tasks, each with exactly four Todo lines.
+  and stage up to 5 tasks/day, each with exactly four Todo lines.
 - The website shows drafts and requires a separate human approval before
   mutating Google Calendar. Prevent stale edits and duplicate new events.
 - ChatGPT cannot be triggered by JavaScript as though the web session were a

@@ -434,3 +434,42 @@ def test_frontend_checks_google_before_confirmation():
     application = text.index("'/apply'")
     assert preflight < confirmation < application
     assert "startInput.type = endInput.type = 'datetime-local'" in text
+
+
+def test_five_daily_task_limit_counts_calendar_and_pending_drafts():
+    from tool_calendar.ai_drafts import MAX_DAILY_TASKS
+    assert MAX_DAILY_TASKS == 5
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        base = {"kind": "new", "calendar_id": "tasks", "title": "Học kỹ năng",
+                "outcome": "Bài luyện tập", "start": "2099-12-05T11:00:00+07:00",
+                "end": "2099-12-05T12:00:00+07:00",
+                "todos": ["Đọc", "Làm", "Kiểm tra", "Ghi lại"]}
+        items = [{**base, "title": f"Việc mới {i}"} for i in range(4)]
+        ids = stage_proposals(day, items)
+        assert len(ids) == 4
+        assert len(list_drafts(day)) == 4
+        with pytest.raises(ValueError, match="vượt 5/ngày"):
+            stage_proposals(day, [{**base, "title": "Việc thứ sáu"}])
+        with pytest.raises(ValueError, match="đã có bản nháp"):
+            stage_proposals(day, [valid_existing(day), valid_existing(day)])
+        assert len(list_drafts(day)) == 4
+        assert build_context(day)["constraints"]["max_priority_tasks"] == 5
+
+
+def test_existing_draft_does_not_consume_an_extra_daily_slot():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        existing_id = stage_proposals(day, [valid_existing(day)])[0]
+        base = {"kind": "new", "calendar_id": "tasks", "outcome": "Bài luyện tập",
+                "start": "2099-12-05T11:00:00+07:00",
+                "end": "2099-12-05T12:00:00+07:00",
+                "todos": ["Đọc", "Làm", "Kiểm tra", "Ghi lại"]}
+        assert len(stage_proposals(day,[{**base, "title": f"Việc {i}"}
+                                       for i in range(4)])) == 4
+        assert len(list_drafts(day)) == 5
+        with pytest.raises(ValueError, match="đã có bản nháp"):
+            stage_proposals(day, [valid_existing(day)])
+        assert existing_id in [d["id"] for d in list_drafts(day)]

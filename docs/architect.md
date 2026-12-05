@@ -16,7 +16,7 @@ flowchart TD
   DB --> CTX[Context Builder: limited day + evidence]
   CTX -->|bridge context CLI| RDC[Remote Desktop Commander]
   RDC <-->|user starts request| GPT[ChatGPT Web]
-  GPT -->|1 to 3 tasks with 4 Todo each| RDC
+  GPT -->|up to 5 tasks/day with 4 Todo each| RDC
   RDC -->|bridge stage CLI| DRAFT[(SQLite draft: proposed)]
   DRAFT --> WEB[Vanilla HTML/JS: review or reject]
   WEB -->|explicit approval only| API[FastAPI: stale / conflict / permission checks]

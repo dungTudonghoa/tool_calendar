@@ -68,13 +68,48 @@ def _draft_values(conn, day: date, item: dict, valid_calendars: set[str]) -> tup
             desc, expected, "proposed", now_iso(), now_iso())
 
 
+MAX_DAILY_TASKS = 5
+
+
+def _daily_task_keys(conn, day: date) -> set[tuple[str, str]]:
+    """Count visible Tasks as events and unapproved new work as unique tasks."""
+    day_str = day.isoformat()
+    existing = {(r["calendar_id"], r["event_id"]) for r in conn.execute(
+        "SELECT calendar_id,event_id FROM calendar_events "
+        "WHERE day=? AND title!='(Bận)'", (day_str,))}
+    for row in conn.execute(
+        "SELECT id,kind,calendar_id,event_id FROM ai_drafts "
+        "WHERE day=? AND status IN ('proposed','applying')", (day_str,)):
+        if row["kind"] == "new":
+            existing.add(("draft", row["id"]))
+        else:
+            existing.add((row["calendar_id"], row["event_id"]))
+    return existing
+
+
 def stage_proposals(day: date, items: list[dict]) -> list[str]:
     """Persist bounded proposals to SQLite; staging NEVER writes Google."""
-    if not isinstance(items, list) or not 1 <= len(items) <= 3:
-        raise ValueError("ChatGPT phải đề xuất từ 1 đến 3 việc.")
+    if not isinstance(items, list) or not 1 <= len(items) <= MAX_DAILY_TASKS:
+        raise ValueError("ChatGPT phải đề xuất từ 1 đến 5 việc mỗi lượt.")
     with connect() as conn:
         allowed = {r["calendar_id"] for r in conn.execute(
             "SELECT calendar_id FROM calendar_snapshots WHERE day=?", (day.isoformat(),))}
+        keys = _daily_task_keys(conn, day)
+        existing_drafts = {(r["calendar_id"], r["event_id"]) for r in conn.execute(
+            "SELECT calendar_id,event_id FROM ai_drafts "
+            "WHERE day=? AND kind='existing' AND status IN ('proposed','applying')",
+            (day.isoformat(),))}
+        for index, item in enumerate(items):
+            if isinstance(item, dict) and item.get("kind") == "existing":
+                key = (item.get("calendar_id"), item.get("event_id"))
+                if key in existing_drafts:
+                    raise ValueError("Sự kiện này đã có bản nháp chờ duyệt.")
+                keys.add(key)
+                existing_drafts.add(key)
+            else:
+                keys.add(("new_item", str(index)))
+        if len(keys) > MAX_DAILY_TASKS:
+            raise ValueError("Tổng số công việc trong Calendar và bản nháp vượt 5/ngày.")
         drafts = [_draft_values(conn, day, item, allowed) for item in items]
         conn.executemany("""INSERT INTO ai_drafts
             (id,day,kind,calendar_id,event_id,title,outcome,source_title,start_at,end_at,

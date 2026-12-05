@@ -41,7 +41,7 @@ Never commit the spreadsheet ID, OAuth token or local `.env` to GitHub.
 2. Click **Sao chép yêu cầu ChatGPT**, use it in the existing ChatGPT Web
    conversation with authorised **Remote Desktop Commander**.
 3. ChatGPT invokes the local `bridge context`/ `bridge stage` workflow
-   and sends **1–3 proposals × 4 Todo** to private SQLite.
+   and sends **up to 5 tasks/day (Calendar + pending drafts) × 4 Todo** to private SQLite.
 4. Back in the website, click **Nhận đề xuất ChatGPT**, edit and approve
    only the entries you want written. Browse them on Google Calendar.
 5. After work, rate actual results in **Vòng tự học**; context for later

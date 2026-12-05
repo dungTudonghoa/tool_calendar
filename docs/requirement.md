@@ -14,7 +14,7 @@ Existing Google Calendar and Sheets already store the user's schedule and work j
 | R-02 | Private durable database | Store snapshots, review drafts, validated lessons and feedback locally; no OAuth tokens in SQLite |
 | R-03 | Bounded AI context | Day tasks, availability, aggregated history and relevant learning; limit context length |
 | R-04 | ChatGPT Web handoff | Use authorised Remote Desktop Commander CLI; no new GPT login/API key in local site |
-| R-05 | Strict proposal contract | 1–3 proposed tasks, each with `Kq:`, `Todo:` and exactly four nonempty action bullets |
+| R-05 | Strict proposal contract | up to 5 tasks/day, each with `Kq:`, `Todo:` and exactly four nonempty action bullets |
 | R-06 | Human approval | Human may edit/reject each draft; only explicit approval may trigger Calendar creation/patch |
 | R-07 | Freshness and conflict protection | Recheck Google permission, stale description/time and overlapping new events before write |
 | R-08 | Calendar as canonical UI | Show direct link to Google Calendar; no parallel event browser or goal planning panels |

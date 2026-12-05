@@ -21,7 +21,7 @@
 1. Copy the predefined instruction from **Đề xuất & duyệt** and paste it into the connected ChatGPT Web conversation.
 2. ChatGPT requests `python -m tool_calendar.bridge refresh/context --day YYYY-MM-DD` through Remote Desktop Commander.
 3. ChatGPT reads only the bounded context and relevant, evidence-validated prior learning.
-4. ChatGPT chooses 1–3 tasks and prepares **exactly 4 short Todo actions per task**.
+4. ChatGPT chooses up to 5 tasks/day and prepares **exactly 4 short Todo actions per task**.
 5. The authorised remote CLI receives a private chmod-600 JSON file and calls `bridge stage --file ...`.
 6. The website loads drafts from SQLite for human review.
 
