@@ -80,7 +80,7 @@ function renderDrafts() {
   const box = $('drafts-list'); clear(box);
   $('draft-count').textContent = String(state.drafts.length);
   if (!state.drafts.length) {
-    box.append(paragraph('Chưa có đề xuất nào chờ duyệt. Hãy yêu cầu ChatGPT Web tạo 1–3 công việc và 4 Todo/việc.')); return;
+    box.append(paragraph('Chưa có đề xuất nào chờ duyệt. Hãy yêu cầu ChatGPT Web tạo tối đa 5 công việc/ngày và 4 Todo/việc.')); return;
   }
   for (const draft of state.drafts) {
     const card = n('article', 'draft-card');
@@ -231,7 +231,7 @@ async function copyAiPrompt() {
   const prompt = 'Dùng Remote Desktop Commander trên Fedora, trong repo ' +
     'tool_calendar, chạy bridge refresh và bridge context cho ngày ' +
     dayInput.value + '. Đọc cả learning lessons trong context, ' +
-    'chọn tối đa 3 công việc có căn cứ, chia mỗi việc thành đúng 4 Todo ngắn, ' +
+    'chọn tối đa 5 công việc/ngày (tính cả sự kiện đã có), mỗi việc đúng 4 Todo ngắn, ' +
     'rồi dùng bridge stage lưu thành bản nháp chờ tôi duyệt trên Tool Calendar. ' +
     'Không tự sửa Google Calendar hoặc Google Sheets. ' +
     'Nêu rõ nguồn dữ liệu thiếu và mọi cảnh báo chất lượng.';

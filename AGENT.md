@@ -3,7 +3,7 @@
 1. This file guides AI contributors and human reviewers.
 2. The active product is a ChatGPT Web data bridge and learning notebook.
 3. Google Calendar and Google Sheets are authoritative source systems.
-4. The bridge prepares context for at most three proposals with four Todo actions each.
+4. The bridge prepares context for at most five daily tasks with four Todo actions each.
 5. Human users review suggestions before Calendar writes.
 6. This repository is a single-user, local-first MVP.
 7. Follow explicit user instructions over assumptions.
@@ -92,7 +92,7 @@
 ## F. Product invariants
 86. Each staged AI proposal must contain exactly four nonempty Todo actions.
 87. Staged descriptions use Kq:, then Todo:, and four - bullet lines.
-88. The bridge stages at most three proposals for one day.
+88. The bridge stages at most five daily tasks for one day.
 89. Proposed windows must have timezone-aware timestamps and a valid duration.
 90. Staging is SQLite-only; it NEVER writes Google.
 91. Only a user-confirmed approval endpoint may write Google Calendar.
