@@ -37,7 +37,7 @@ def test_import_stages_locally_without_google_calls():
         assert response.json()["google_written"] is False
         assert response.json()["count"] == 1
         assert len(list_drafts(day)) == 1
-        assert list_drafts(day)[0]["description"].count("\\n- ") == 4
+        assert list_drafts(day)[0]["description"].count("\n- ") == 4
 
 
 def test_repeat_import_is_refused_without_duplicate_drafts():
