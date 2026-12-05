@@ -160,6 +160,7 @@ The frontend is plain HTML/JS served at `/` by FastAPI.
 | POST | `/api/data/refresh` | READ ONLY Google Calendar/Sheets and cache bounded data in SQLite, payload `{"day":"YYYY-MM-DD"}` |
 | GET | `/api/data/context?day=YYYY-MM-DD` | Bounded day snapshot (tasks, free slots, aggregate Sheet efficiency), no Google request |
 | GET | `/api/ai/drafts?day=YYYY-MM-DD` | List pending ChatGPT suggestions |
+| POST | `/api/ai/drafts/import` | JSON `{ "day": "YYYY-MM-DD", "items": [...] }`, 1–5 items, stage in SQLite only (no Google write); response `staged_ids`, `count`, `google_written:false` |
 | PATCH | `/api/ai/drafts/{id}` | Human edits proposed `{"title":"New event title","description":"Kq: ...\\nTodo:\\n- ..."}` (`title` optional) |
 | POST | `/api/ai/drafts/{id}/preflight` | **READ ONLY** live Google title/time/description, access and busy-window check; body `{}` |
 | POST | `/api/ai/drafts/{id}/apply` | Human-approved Google Calendar mutation; body `{}` |
@@ -185,3 +186,7 @@ source locale is still required.
 Draft edits may update the proposed title before confirmation. For existing events, SQLite preserves the original Google title separately and refuses approval if the source title or times change. No Google write occurs on PATCH.
 
 Review UI validates edited titles and optional start/end time (`start_at`, `end_at`, timezone-aware, only for new drafts) in SQLite, then runs Google read-only preflight **before** the human confirmation prompt. A detected Calendar conflict explains its time window so the human can reschedule; only the separate `apply` request may write Google. Preflight is advisory: apply re-checks live Google state to prevent races. An approval popup alone does not mean the write succeeded; success requires `applied=true` from the API.
+
+### Clipboard import without Remote Desktop Commander
+
+The browser's **Copy context + prompt** button reads the cached bounded context and a writable target Calendar ID, then copies a structured ChatGPT request. The user pastes it into ChatGPT Web, copies the JSON reply into the import textarea, and clicks **Import JSON**. The backend calls the same validated `stage_proposals` logic as the trusted bridge CLI. Import remains subject to the 5-total-daily-task rule and all snapshot/4-Todo/timezone checks. It never calls Google write APIs. Only a distinct human-confirmed **apply** call can write Google Calendar. Keep the backend bound to loopback.

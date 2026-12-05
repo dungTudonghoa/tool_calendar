@@ -31,3 +31,8 @@ background:#f0edff;color:#6254bb}
 .draft-card .draft-status{color:#546d8b;font-size:12px;font-weight:650;margin:8px 0}
 .draft-card .draft-status.error{color:#b13f32}
 @media(max-width:560px){.draft-time-fields{grid-template-columns:1fr}}
+
+/* Clipboard handoff: no local network or ChatGPT API integration is needed. */
+.import-card{margin-top:16px}
+.import-card textarea{width:100%;min-height:140px;border:1px solid #d8e1eb;border-radius:9px;padding:12px;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:#17273a;background:#fbfcff;resize:vertical}
+#import-status{margin:12px 0 0}
