@@ -160,7 +160,7 @@ The frontend is plain HTML/JS served at `/` by FastAPI.
 | POST | `/api/data/refresh` | READ ONLY Google Calendar/Sheets and cache bounded data in SQLite, payload `{"day":"YYYY-MM-DD"}` |
 | GET | `/api/data/context?day=YYYY-MM-DD` | Bounded day snapshot (tasks, free slots, aggregate Sheet efficiency), no Google request |
 | GET | `/api/ai/drafts?day=YYYY-MM-DD` | List pending ChatGPT suggestions |
-| PATCH | `/api/ai/drafts/{id}` | Human edits proposed `{"description":"Kq: ...\\nTodo:\\n- ..."}` |
+| PATCH | `/api/ai/drafts/{id}` | Human edits proposed `{"title":"New event title","description":"Kq: ...\\nTodo:\\n- ..."}` (`title` optional) |
 | POST | `/api/ai/drafts/{id}/apply` | Human-approved Google Calendar mutation; body `{}` |
 
 All local mutation APIs retain Origin + Host checks and require
@@ -180,3 +180,5 @@ tab can display dd/mm/YYYY while carrying an en_US numeric date serial; the
 processor flags and temporarily interprets obvious December mismatches for
 analytics, leaving the original spreadsheet unchanged. User review of the
 source locale is still required.
+
+Draft edits may update the proposed title before confirmation. For existing events, SQLite preserves the original Google title separately and refuses approval if the source title or times change. No Google write occurs on PATCH.

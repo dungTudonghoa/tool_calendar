@@ -24,3 +24,5 @@ background:#f0edff;color:#6254bb}
 .pattern-card ol{padding-left:19px;margin:7px 0;color:#4b5f75;font-size:12px;line-height:1.6}
 .pattern-card .button{margin-top:6px}
 @media(max-width:770px){.history-entry{align-items:flex-start;flex-direction:column}}
+
+.draft-title-label{display:grid;gap:6px;margin:5px 0 10px;font-size:12px;font-weight:700;color:#586c82}.draft-title-input{width:100%;padding:10px 12px;border:1px solid #d8e1eb;border-radius:9px;background:#fbfcfe;color:#17273a;font-size:14px;font-weight:600}

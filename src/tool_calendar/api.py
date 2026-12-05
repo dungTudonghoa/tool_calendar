@@ -106,6 +106,7 @@ class DataRefresh(BaseModel):
 
 class DraftEdit(BaseModel):
     description: str = Field(min_length=1, max_length=16000)
+    title: str | None = Field(default=None, min_length=1, max_length=180)
 
 
 class FeedbackInput(BaseModel):
@@ -548,7 +549,7 @@ def update_ai_draft(draft_id: str, payload: DraftEdit) -> dict[str, bool]:
     if not re.fullmatch(r"[0-9a-f]{32}", draft_id):
         raise HTTPException(status_code=400, detail="Mã đề xuất không hợp lệ.")
     try:
-        return {"saved": edit_draft(draft_id, payload.description)}
+        return {"saved": edit_draft(draft_id, payload.description, payload.title)}
     except Exception as exc:
         raise api_error(exc) from exc
 

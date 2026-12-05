@@ -74,6 +74,24 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(result["description"].count("\n- "), 4)
         self.assertEqual(service.adapter.last_body.keys(), {"description"})
 
+    def test_existing_event_title_edit_preserves_other_fields(self):
+        service = FakeService({"id": "abc", "summary": "Old", "description": "Private note",
+                               "location": "Classroom"})
+        result = enrich_existing_event(service, "tasks", "abc", todo_description(self.p),
+                                       expected_description="Private note", title="New",
+                                       expected_title="Old")
+        self.assertEqual(service.adapter.last_body["summary"], "New")
+        self.assertEqual(service.adapter.last_body.keys(), {"description", "summary"})
+        self.assertEqual(result["location"], "Classroom")
+        self.assertEqual(result["summary"], "New")
+
+    def test_existing_event_stale_title_cannot_overwrite(self):
+        service = FakeService({"id": "abc", "summary": "Changed externally", "description": "Note"})
+        with self.assertRaisesRegex(ValueError, "Tên sự kiện đã thay đổi"):
+            enrich_existing_event(service, "tasks", "abc", todo_description(self.p),
+                                  expected_description="Note", title="New", expected_title="Old")
+        self.assertIsNone(service.adapter.last_body)
+
     def test_concurrent_edit_rejected(self):
         service = FakeService({"description": "đã sửa"})
         with self.assertRaises(ValueError):

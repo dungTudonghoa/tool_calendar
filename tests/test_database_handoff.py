@@ -293,3 +293,62 @@ def test_bridged_ai_draft_staging_still_cannot_write_google_unauthorized():
             "/api/ai/drafts/" + draft_id + "/apply", json={})
         assert blocked.status_code == 403
         assert len(list_drafts(day)) == 1
+
+
+def test_draft_title_can_change_without_changing_source_title():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        token = stage_proposals(day, [valid_existing(day)])[0]
+        draft = list_drafts(day)[0]
+        assert edit_draft(token, draft["description"], "Tên mới sau khi duyệt")
+        with connect() as db:
+            row = db.execute("SELECT title,source_title FROM ai_drafts WHERE id=?", (token,)).fetchone()
+        assert row["title"] == "Tên mới sau khi duyệt"
+        assert row["source_title"] == "Làm slide sản phẩm"
+        assert list_drafts(day)[0]["title"] == "Tên mới sau khi duyệt"
+        with pytest.raises(ValueError):
+            edit_draft(token, draft["description"], " ")
+        with pytest.raises(ValueError):
+            edit_draft(token, draft["description"], "a\nb")
+        assert list_drafts(day)[0]["title"] == "Tên mới sau khi duyệt"
+
+
+def test_api_edit_title_is_local_only():
+    from tool_calendar.api import app
+    client = TestClient(app, headers={"X-Tool-Calendar-Request": "1"})
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        token = stage_proposals(day, [valid_existing(day)])[0]
+        draft = list_drafts(day)[0]
+        with patch("tool_calendar.ai_drafts.get_service", side_effect=AssertionError("No Google write")):
+            response = client.patch("/api/ai/drafts/" + token, json={
+                "title": "Tên do người dùng sửa", "description": draft["description"]})
+        assert response.status_code == 200
+        assert list_drafts(day)[0]["title"] == "Tên do người dùng sửa"
+        bad = client.patch("/api/ai/drafts/" + token, json={
+            "title": " ", "description": draft["description"]})
+        assert bad.status_code == 400
+
+
+def test_old_draft_migrates_source_title_without_losing_edits():
+    with isolated_data() as base:
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        token = stage_proposals(day, [valid_existing(day)])[0]
+        from sqlite3 import connect as sqlite_connect
+        path = base / "private.sqlite3"
+        with sqlite_connect(path) as db:
+            db.execute("UPDATE ai_drafts SET source_title=NULL WHERE id=?", (token,))
+        with connect() as db:
+            row = db.execute("SELECT source_title FROM ai_drafts WHERE id=?", (token,)).fetchone()
+            assert row["source_title"] == "Làm slide sản phẩm"
+
+
+def test_frontend_has_real_confirmation_and_editable_title():
+    from tool_calendar.api import app
+    js = TestClient(app).get("/app.js").text
+    assert "function confirmWrite(message) { return window.confirm(message); }" in js
+    assert "titleInput.value = draft.title" in js
+    assert "title: newTitle, description: textarea.value" in js
