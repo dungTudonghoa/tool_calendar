@@ -35,17 +35,16 @@ precedence. Set `TOOL_CALENDAR_SPREADSHEET_ID` and the matching
 `python -m tool_calendar.bridge refresh --day YYYY-MM-DD`.
 Never commit the spreadsheet ID, OAuth token or local `.env` to GitHub.
 
-### Daily workflow
+### Daily workflow — no Remote Desktop Commander needed
 
-1. Open the local URL and click **Chuẩn bị dữ liệu** (Google reads only).
-2. Click **Sao chép yêu cầu ChatGPT**, use it in the existing ChatGPT Web
-   conversation with authorised **Remote Desktop Commander**.
-3. ChatGPT invokes the local `bridge context`/ `bridge stage` workflow
-   and sends **up to 5 tasks/day (Calendar + pending drafts) × 4 Todo** to private SQLite.
-4. Back in the website, click **Nhận đề xuất ChatGPT**, edit and approve
-   only the entries you want written. Browse them on Google Calendar.
-5. After work, rate actual results in **Vòng tự học**; context for later
-   suggestions includes only evidence-validated, relevant lessons.
+1. Open Tool Calendar and choose the day; click **Chuẩn bị dữ liệu** (Google READ only).
+2. Click **Sao chép context + yêu cầu** once; paste it into your existing ChatGPT Web chat.
+3. Copy the JSON response and paste into **Dán kết quả JSON từ ChatGPT**. Click **Nhập JSON & xem đề xuất**. This stages only local SQLite drafts and validates at most five tasks per day and four Todo steps per task.
+4. Review/edit each draft and click **Duyệt & ghi Calendar**. This is the only approval action that can write Google.
+5. Record actual results in **Vòng tự học**. ChatGPT receives evidence-based lessons next time.
+
+The import path requires the local FastAPI application to be running (and the latest GitHub code deployed). It does **not** require Remote Desktop Commander after installation. The app has no automatic ChatGPT Web login or inference API.
+
 
 **Important:** the website does **not** call a ChatGPT Web API on its own.
 The ChatGPT conversation has to be started/used explicitly; the local
