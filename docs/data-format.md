@@ -112,7 +112,7 @@ Target: existing tab `Tháng 12 (2026)` identified by gid `1646448437`; private 
 
 | Column | Value from Calendar | Write rule |
 | --- | --- | --- |
-| A — Thứ tự | New row sequence within each sync batch | New rows only |
+| A — Thứ tự | Ascending Calendar start time for each daily block | Updated only for recognized rows during safe block sorting |
 | B — Tên công việc | Calendar event summary | New rows only |
 | C — Ngày thực hiện | Local date in `Asia/Ho_Chi_Minh` | Date serial + date format |
 | D — Thời gian dự kiến (minutes) | Duration of event overlapping that day | New rows only |
@@ -121,7 +121,7 @@ Target: existing tab `Tháng 12 (2026)` identified by gid `1646448437`; private 
 | G — Mất đi | `=IF(Erow="","",Drow-Frow)` | Remains empty until E filled |
 | H — Ghi chú | `Nguồn: Google Calendar; chưa xác minh hoàn thành; sync_key=<hash>` | New rows only |
 
-`sync_key` is SHA-256 truncated to 24 hex characters of `(calendar_id|event_id|YYYY-MM-DD)`. It is scanned before each write; retrying the same day cannot append the same key again. Existing sheet rows, formulas, manual notes and pre-entered efficiency are not altered. Events crossing midnight are prorated into minutes falling within each local calendar day; all-day events without an explicit time are skipped.
+`sync_key` is SHA-256 truncated to 24 hex characters of `(calendar_id|event_id|YYYY-MM-DD)`. It is scanned before each write; retrying the same day cannot append the same key again. Existing recognized synchronized task rows may be reordered within their contiguous daily block: the sort is limited to columns A:H so manual efficiency (E) and notes travel with the task, and F/G formulas are refreshed with their new row references. Month calendar outside A:H, headers, summaries and unrelated rows remain unchanged. Events crossing midnight are prorated into minutes falling within each local calendar day; all-day events without an explicit time are skipped.
 
 ## ChatGPT Web staged draft — active V4.1 contract
 

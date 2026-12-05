@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from tool_calendar.sheet_layout import legacy_repair_requests
 from tool_calendar.sheets_sync import (
     LogEntry, append_start_row, build_requests, completed_day, dates_to_sync, event_log,
-    sheet_serial, sync_day,
+    sheet_serial, sync_day, reorder_requests, collect_entries,
 )
 
 
@@ -149,6 +149,59 @@ class SheetSyncTests(TestCase):
             result = sync_day(object(), sheet, ["Tasks"], date(2026, 12, 4), True)
         self.assertEqual(result["new_rows"], 0)
         sheet.spreadsheets.return_value.batchUpdate.assert_not_called()
+
+    def test_calendar_entries_sorted_by_local_start_not_title(self):
+        events = [
+            {"id": "late", "summary": "A task", "start": {"dateTime": "2026-12-05T17:00:00+07:00"},
+             "end": {"dateTime": "2026-12-05T18:00:00+07:00"}},
+            {"id": "early", "summary": "Z task", "start": {"dateTime": "2026-12-05T08:00:00+07:00"},
+             "end": {"dateTime": "2026-12-05T09:00:00+07:00"}},
+        ]
+        with patch("tool_calendar.sheets_sync.list_events", return_value=events):
+            entries = collect_entries(object(), ["Tasks"], date(2026, 12, 5))
+        self.assertEqual([entry.title for entry in entries], ["Z task", "A task"])
+
+    def test_reorder_only_task_block_preserves_efficiency_and_side_calendar(self):
+        day = date(2026, 12, 5)
+        early = LogEntry("early", "Late alphabet", day, 30, "sync_key=early",
+                         datetime(2026, 12, 5, 8, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")))
+        late = LogEntry("late", "Early alphabet", day, 60, "sync_key=late",
+                        datetime(2026, 12, 5, 17, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")))
+        rows = [[], ["Header"], ["1", late.title, "", "", "75%", "", "", late.notes],
+                ["2", early.title, "", "", "30%", "", "", early.notes], ["Tổng kết"]]
+        actions = reorder_requests(rows, [early, late])
+        self.assertEqual(len(actions), 3)
+        sorted_region = actions[1]["sortRange"]["range"]
+        self.assertEqual((sorted_region["startRowIndex"], sorted_region["endRowIndex"]),
+                         (2, 4))
+        self.assertEqual((sorted_region["startColumnIndex"], sorted_region["endColumnIndex"]),
+                         (0, 8))
+        self.assertEqual(actions[0]["updateCells"]["start"]["columnIndex"], 0)
+        self.assertEqual(actions[2]["updateCells"]["start"]["columnIndex"], 5)
+        self.assertEqual(actions[0]["updateCells"]["rows"][0]["values"][0]
+                         ["userEnteredValue"]["numberValue"], 2)
+        self.assertFalse(any("moveDimension" in action for action in actions))
+        self.assertEqual(reorder_requests(rows[:2] + [rows[3], rows[2], rows[4]],
+                                          [early, late]), [])
+
+    def test_replay_reorders_existing_rows_without_appending(self):
+        sheet = MagicMock()
+        day = date(2026, 12, 5)
+        early = LogEntry("early", "Z", day, 30, "sync_key=early",
+                         datetime(2026, 12, 5, 8, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")))
+        late = LogEntry("late", "A", day, 60, "sync_key=late",
+                        datetime(2026, 12, 5, 17, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")))
+        with (patch("tool_calendar.sheets_sync.collect_entries", return_value=[early, late]),
+              patch("tool_calendar.sheets_sync.inspect_target", return_value=(123, 100)),
+              patch("tool_calendar.sheets_sync.existing_rows", return_value=(
+                  [["Header"], ["1", "A", "", "", "90%", "", "", "sync_key=late"],
+                   ["2", "Z", "", "", "50%", "", "", "sync_key=early"], ["Tổng kết"]],
+                  {"early", "late"}))):
+            result = sync_day(object(), sheet, ["Tasks"], day, True)
+        self.assertEqual(result["new_rows"], 0)
+        actions = sheet.spreadsheets.return_value.batchUpdate.call_args.kwargs["body"]["requests"]
+        self.assertTrue(any("sortRange" in action for action in actions))
+        self.assertFalse(any("appendDimension" in action for action in actions))
 
     def test_no_rows_no_requests(self):
         self.assertEqual(build_requests([], 21, 998), [])

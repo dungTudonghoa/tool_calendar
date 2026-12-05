@@ -92,7 +92,9 @@ In **Bộ xử lý dữ liệu**, select a December 2026 date and click
 The `POST /api/sheets/sync` route imports existing timed Tasks events for
 the chosen day (today or earlier), using the same `sync_key` dedupe and
 navy/yellow journal layout as the nightly timer. The response shows how
-many new rows were appended. No new OAuth scope or environment variable
+many new rows were appended. Tasks are ordered by Calendar start time; recognized
+existing daily task rows are sorted only within A:H, keeping human values in E
+attached to each task and leaving the month calendar beyond H alone. No new OAuth scope or environment variable
 is needed beyond the existing Sheets configuration. The button does not
 change the nightly `last_synced_date` checkpoint, write column E, or
 claim that calendar events were completed. To update the separate SQLite

@@ -71,9 +71,10 @@
 1. Choose a date in December 2026 (today or earlier).
 2. Click **Đồng bộ Calendar → Sheet (ghi dữ liệu)** and explicitly confirm the Google write.
 3. The API reads timed events from the Tasks calendar and looks for existing `sync_key` markers.
-4. It adds only missing tasks using the existing navy header, yellow summary and protected E-column rules.
-5. The UI displays source event count and number of newly appended rows; replaying a date creates no duplicates.
-6. The scheduled next-day checkpoint remains independent of this manual action.
+4. New tasks are ordered by Calendar start time (Asia/Ho_Chi_Minh), not title. Existing recognized tasks in the same contiguous daily block are reordered using `sortRange` limited to A:H, preserving human-entered efficiency in E and the independent calendar grid beyond H.
+5. It adds only missing tasks using the existing navy header, yellow summary and protected E-column rules.
+6. The UI displays source event count and number of newly appended rows; replaying a date creates no duplicates.
+7. The scheduled next-day checkpoint remains independent of this manual action.
 
 **Exceptions:** unsupported month, future date, disconnected Google, missing Tasks calendar/Sheet config or failed Google request => no success message. This is a schedule journal, not task completion evidence.
 
