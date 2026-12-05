@@ -26,7 +26,7 @@ from .security import security_headers
 
 from .ai import suggest_four_steps
 from .suggestions import approved_count, choose_outline, remember_approved
-from .ai_drafts import apply_draft, dismiss_draft, edit_draft, list_drafts
+from .ai_drafts import apply_draft, dismiss_draft, edit_draft, list_drafts, preflight_draft
 from .context_builder import build_context
 from .data_pipeline import refresh_day
 from .database import connect
@@ -107,6 +107,8 @@ class DataRefresh(BaseModel):
 class DraftEdit(BaseModel):
     description: str = Field(min_length=1, max_length=16000)
     title: str | None = Field(default=None, min_length=1, max_length=180)
+    start_at: str | None = None
+    end_at: str | None = None
 
 
 class FeedbackInput(BaseModel):
@@ -549,7 +551,8 @@ def update_ai_draft(draft_id: str, payload: DraftEdit) -> dict[str, bool]:
     if not re.fullmatch(r"[0-9a-f]{32}", draft_id):
         raise HTTPException(status_code=400, detail="Mã đề xuất không hợp lệ.")
     try:
-        return {"saved": edit_draft(draft_id, payload.description, payload.title)}
+        return {"saved": edit_draft(draft_id, payload.description, payload.title,
+                                 payload.start_at, payload.end_at)}
     except Exception as exc:
         raise api_error(exc) from exc
 
@@ -560,6 +563,17 @@ def reject_ai_draft(draft_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Mã đề xuất không hợp lệ.")
     try:
         return dismiss_draft(draft_id)
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.post("/api/ai/drafts/{draft_id}/preflight")
+def check_ai_draft(draft_id: str) -> dict[str, Any]:
+    """Google READ only; do not treat preflight as approval."""
+    if not re.fullmatch(r"[0-9a-f]{32}", draft_id):
+        raise HTTPException(status_code=400, detail="Mã đề xuất không hợp lệ.")
+    try:
+        return preflight_draft(draft_id)
     except Exception as exc:
         raise api_error(exc) from exc
 

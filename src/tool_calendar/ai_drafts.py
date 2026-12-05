@@ -96,58 +96,98 @@ def list_drafts(day: date) -> list[dict]:
     return [dict(row) for row in rows]
 
 
-def _apply_existing(service, row: dict) -> dict:
+def _check_existing(service, row: dict) -> None:
     event = service.events().get(
         calendarId=row["calendar_id"], eventId=row["event_id"]).execute()
     if (event.get("summary") or "") != (row["source_title"] or row["title"]):
-        raise ValueError("Tiêu đề sự kiện đã thay đổi, vui lòng lập đề xuất mới.")
+        raise ValueError("Tên sự kiện gốc đã thay đổi trên Google. Tải lại dữ liệu trước khi duyệt.")
     start = _date_time(event.get("start", {}).get("dateTime", ""))
     end = _date_time(event.get("end", {}).get("dateTime", ""))
     if start.isoformat() != row["start_at"] or end.isoformat() != row["end_at"]:
-        raise ValueError("Khung giờ sự kiện đã thay đổi, vui lòng lập đề xuất mới.")
+        raise ValueError("Khung giờ sự kiện gốc đã thay đổi trên Google. Tải lại trước khi duyệt.")
+    if (event.get("description") or "") != (row["expected_description"] or ""):
+        raise ValueError("Mô tả sự kiện gốc đã thay đổi trên Google. Tải lại trước khi duyệt.")
+
+
+def _check_new(service, row: dict) -> None:
+    start, end = _date_time(row["start_at"]), _date_time(row["end_at"])
+    if start < datetime.now(TIME_ZONE):
+        raise ValueError("Giờ bắt đầu đã qua. Sửa khung giờ trước khi duyệt.")
+    calendars = list_calendars(service)
+    writable = {c["id"] for c in calendars if c.get("accessRole") in ("owner", "writer")}
+    if row["calendar_id"] not in writable:
+        raise ValueError("Calendar đích không có quyền ghi. Chọn Calendar khác.")
+    busy_ids = list(dict.fromkeys([
+        c["id"] for c in calendars if c.get("selected") and
+        not any(x in c.get("summary", "").casefold() for x in ("holiday", "ngày lễ"))
+    ] + [row["calendar_id"]]))
+    events = events_from_calendars(service, busy_ids, start.date())
+    clashes = [(left, right) for left, right in busy_periods(events)
+               if left < end and start < right]
+    if clashes:
+        left, right = clashes[0]
+        raise ValueError(f"Trùng lịch {left:%H:%M}–{right:%H:%M}. Hãy đổi giờ trước khi duyệt.")
+
+
+def preflight_draft(draft_id: str) -> dict:
+    """READ-ONLY verification of Google state before asking human confirmation."""
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM ai_drafts WHERE id=? AND status='proposed'",
+                           (draft_id,)).fetchone()
+    if row is None:
+        raise ValueError("Không còn đề xuất chờ duyệt.")
+    draft = dict(row)
+    service = get_service(interactive=False)
+    if draft["kind"] == "existing":
+        _check_existing(service, draft)
+    else:
+        _check_new(service, draft)
+    return {"ready": True, "kind": draft["kind"], "title": draft["title"],
+            "start": draft["start_at"], "end": draft["end_at"]}
+
+
+def _apply_existing(service, row: dict) -> dict:
+    _check_existing(service, row)
     return enrich_existing_event(service, row["calendar_id"], row["event_id"],
                                  row["description"], row["expected_description"],
                                  title=row["title"], expected_title=row["source_title"] or row["title"])
 
 
 def _apply_new(service, row: dict) -> dict:
+    _check_new(service, row)
     start, end = _date_time(row["start_at"]), _date_time(row["end_at"])
-    if start < datetime.now(TIME_ZONE):
-        raise ValueError("Thời gian bắt đầu đã qua; hãy lập đề xuất mới.")
-    calendars = list_calendars(service)
-    writable = {c["id"] for c in calendars if c.get("accessRole") in ("owner", "writer")}
-    if row["calendar_id"] not in writable:
-        raise ValueError("Không có quyền ghi vào Calendar đã chọn.")
-    busy_ids = list(dict.fromkeys([
-        c["id"] for c in calendars if c.get("selected") and
-        not any(x in c.get("summary", "").casefold() for x in ("holiday", "ngày lễ"))
-    ] + [row["calendar_id"]]))
-    events = events_from_calendars(service, busy_ids, start.date())
-    if any(left < end and start < right for left, right in busy_periods(events)):
-        raise ValueError("Khung giờ đã có lịch khác; hãy chọn lại.")
     minutes = round((end - start).total_seconds() / 60)
     goal = Goal(row["id"], row["title"], row["outcome"], minutes)
     return create_proposal(service, row["calendar_id"],
                            proposal_for(goal, start), row["description"])
 
 
-def edit_draft(draft_id: str, description: str, title: str | None = None) -> bool:
-    """Edit private draft text/title; source title stays immutable for stale checks."""
+def edit_draft(draft_id: str, description: str, title: str | None = None,
+               start_at: str | None = None, end_at: str | None = None) -> bool:
+    """Update private proposed draft; existing Google event times are immutable."""
     if not valid_todo_description(description) or len(description) > 16000:
         raise ValueError("Mô tả phải gồm Kq và đúng 4 dòng Todo.")
     if title is not None and (not title.strip() or len(title.strip()) > 180 or
                               "\n" in title or "\r" in title):
         raise ValueError("Tên sự kiện phải có từ 1 đến 180 ký tự trên một dòng.")
     with connect() as conn:
-        if title is None:
-            result = conn.execute("""UPDATE ai_drafts SET description=?,updated_at=?
-                WHERE id=? AND status='proposed'""", (description, now_iso(), draft_id))
-        else:
-            result = conn.execute("""UPDATE ai_drafts SET title=?,description=?,updated_at=?
-                WHERE id=? AND status='proposed'""",
-                (title.strip(), description, now_iso(), draft_id))
-        if result.rowcount != 1:
+        row = conn.execute("SELECT * FROM ai_drafts WHERE id=? AND status='proposed'",
+                           (draft_id,)).fetchone()
+        if row is None:
             raise ValueError("Đề xuất không còn khả dụng để sửa.")
+        if (start_at is not None or end_at is not None) and row["kind"] != "new":
+            raise ValueError("Không thể đổi khung giờ sự kiện đã tồn tại.")
+        start = _date_time(start_at or row["start_at"])
+        end = _date_time(end_at or row["end_at"])
+        duration = (end - start).total_seconds() / 60
+        if (start.date().isoformat() != row["day"] or
+                end.date().isoformat() != row["day"] or
+                not 20 <= duration <= 480 or int(duration) != duration):
+            raise ValueError("Khung giờ mới phải trong ngày và kéo dài 20–480 phút.")
+        conn.execute("""UPDATE ai_drafts SET title=?,description=?,start_at=?,
+            end_at=?,updated_at=? WHERE id=? AND status='proposed'""",
+            (title.strip() if title is not None else row["title"], description,
+             start.isoformat(), end.isoformat(), now_iso(), draft_id))
     return True
 
 
