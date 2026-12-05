@@ -26,7 +26,7 @@ from .security import security_headers
 
 from .ai import suggest_four_steps
 from .suggestions import approved_count, choose_outline, remember_approved
-from .ai_drafts import apply_draft, dismiss_draft, edit_draft, list_drafts, preflight_draft
+from .ai_drafts import apply_draft, dismiss_draft, edit_draft, list_drafts, preflight_draft, stage_proposals
 from .context_builder import build_context
 from .data_pipeline import refresh_day
 from .database import connect
@@ -102,6 +102,11 @@ class RememberTodo(BaseModel):
 
 class DataRefresh(BaseModel):
     day: date
+
+
+class DraftImport(BaseModel):
+    day: date
+    items: list[dict[str, Any]] = Field(min_length=1, max_length=5)
 
 
 class DraftEdit(BaseModel):
@@ -542,6 +547,16 @@ def data_refresh(payload: DataRefresh) -> dict[str, Any]:
 def ai_drafts(day: date) -> dict[str, Any]:
     try:
         return {"items": list_drafts(day)}
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.post("/api/ai/drafts/import")
+def import_ai_drafts(payload: DraftImport) -> dict[str, Any]:
+    """Stage reviewed ChatGPT JSON in local SQLite; never call Google writes."""
+    try:
+        ids = stage_proposals(payload.day, payload.items)
+        return {"staged_ids": ids, "count": len(ids), "google_written": False}
     except Exception as exc:
         raise api_error(exc) from exc
 
