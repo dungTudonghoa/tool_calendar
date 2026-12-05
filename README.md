@@ -26,6 +26,15 @@ do not copy or commit OAuth credentials.
 - **Vòng tự học:** rate outcomes/usefulness and record actual duration;
   manage transparent, reversible learned patterns.
 
+### Bridge CLI configuration
+
+The bridge CLI loads the private project `.env` (or the current working
+directory's `.env`) automatically. Exported environment variables take
+precedence. Set `TOOL_CALENDAR_SPREADSHEET_ID` and the matching
+`TOOL_CALENDAR_SHEET_GID` in your **untracked** `.env` before running
+`python -m tool_calendar.bridge refresh --day YYYY-MM-DD`.
+Never commit the spreadsheet ID, OAuth token or local `.env` to GitHub.
+
 ### Daily workflow
 
 1. Open the local URL and click **Chuẩn bị dữ liệu** (Google reads only).
