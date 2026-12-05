@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from .core import Goal, TIME_ZONE, busy_periods, proposal_for, valid_todo_description
 from .database import connect, now_iso
+from .completion import completed_titles, is_completed
 from .google_calendar import (
     create_proposal, enrich_existing_event, events_from_calendars,
     get_service, list_calendars,
@@ -103,6 +104,10 @@ def stage_proposals(day: date, items: list[dict]) -> list[str]:
             "SELECT calendar_id,title,start_at FROM ai_drafts "
             "WHERE day=? AND kind='new' AND status IN ('proposed','applying')",
             (day.isoformat(),))}
+        done = completed_titles(conn, day)
+        for item in items:
+            if isinstance(item, dict) and is_completed(str(item.get("title", "")), done):
+                raise ValueError("Công việc đã đạt Hiệu suất 100% trên Sheet; không đề xuất lại.")
         for index, item in enumerate(items):
             if isinstance(item, dict) and item.get("kind") == "existing":
                 key = (item.get("calendar_id"), item.get("event_id"))

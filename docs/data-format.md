@@ -121,6 +121,8 @@ Target: existing tab `Tháng 12 (2026)` identified by gid `1646448437`; private 
 | G — Mất đi | `=IF(Erow="","",Drow-Frow)` | Remains empty until E filled |
 | H — Ghi chú | `Nguồn: Google Calendar; chưa xác minh hoàn thành; sync_key=<hash>` | New rows only |
 
+A human-entered `Hiệu suất = 100%` means the task is **DONE** for later-day planning. The context excludes its normalized title and the staging API rejects a new or existing proposal with that title on a later day. Blank, 0%, and partial scores do **not** imply DONE; changing the Sheet rating and refreshing the day recomputes this policy. This policy is planning-only and never edits Calendar or human Sheet values.
+
 `sync_key` is SHA-256 truncated to 24 hex characters of `(calendar_id|event_id|YYYY-MM-DD)`. It is scanned before each write; retrying the same day cannot append the same key again. Existing recognized synchronized task rows may be reordered within their contiguous daily block: the sort is limited to columns A:H so manual efficiency (E) and notes travel with the task, and F/G formulas are refreshed with their new row references. Month calendar outside A:H, headers, summaries and unrelated rows remain unchanged. Events crossing midnight are prorated into minutes falling within each local calendar day; all-day events without an explicit time are skipped.
 
 ## ChatGPT Web staged draft — active V4.1 contract
