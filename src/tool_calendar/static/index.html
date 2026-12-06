@@ -45,7 +45,11 @@
 
         <section data-panel="chatgpt" class="workspace-panel" hidden>
           <div class="section-heading"><p class="eyebrow">01 / CHATGPT WEB → GOOGLE CALENDAR</p><h2>Đề xuất công việc và 4 Todo từ ChatGPT</h2><p>Tool này không lập kế hoạch thay ChatGPT: nó chỉ tối ưu dữ liệu, chuyển đề xuất về đây và giữ bằng chứng để học. Mọi thao tác ghi Calendar cần bạn xác nhận.</p></div>
-          <div class="card info-card"><strong>Quy trình ngắn gọn</strong><p><b>1.</b> Bấm “Chuẩn bị dữ liệu”. <b>2.</b> Sao chép yêu cầu kèm context và gửi vào ChatGPT Web. <b>3.</b> Dán JSON trả lời, nhập bản nháp, xem 4 Todo rồi duyệt. Bạn có thể xem mọi sự kiện trực tiếp trong Google Calendar.</p>
+          <div class="card info-card"><strong>Quy trình ngắn gọn</strong><p><b>1.</b> Chuẩn bị dữ liệu và thêm ưu tiên nếu cần. <b>2.</b> Sao chép yêu cầu sang ChatGPT Web. <b>3.</b> Dán và nhập JSON một lần, kiểm tra 4 Todo rồi duyệt. Chỉ có căn cứ mới đề xuất việc mới; tối đa 5 việc/ngày.</p>
+            <p id="capacity-summary" class="data-status" role="status" aria-live="polite">Đang tính số vị trí trong ngày…</p>
+            <label class="field" for="daily-priorities">Ưu tiên bổ sung hôm nay (tùy chọn, mỗi dòng một việc)
+              <textarea id="daily-priorities" rows="3" maxlength="1200" placeholder="Ví dụ: Học C++; nghiên cứu một chủ đề; hoàn thiện báo cáo…"></textarea></label>
+            <p class="footnote">Chỉ thêm công việc mới khi có căn cứ từ mục tiêu bạn nhập; mục này không ghi vào Calendar hay Sheets.</p>
             <div class="actions">
               <button id="copy-ai-prompt" class="button primary" type="button">2. Sao chép context + yêu cầu</button>
               <a class="button subtle" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Mở ChatGPT Web ↗</a>
@@ -57,7 +61,7 @@
             <p class="muted">Dán JSON ChatGPT trả lời vào ô này. Chỉ nhập bản nháp vào SQLite; không ghi Google Calendar hay Sheets. Mỗi công việc có đúng 4 Todo.</p>
             <label class="field" for="ai-import-json">JSON đề xuất (day, items)</label>
             <textarea id="ai-import-json" rows="7" spellcheck="false" placeholder='{"day":"2026-12-05","items":[{"kind":"new",...}]}'></textarea>
-            <div class="actions"><button id="import-ai-json" class="button primary" type="button">Nhập JSON &amp; xem đề xuất</button><button id="clear-ai-json" class="button subtle" type="button">Xóa ô nhập</button></div>
+            <div class="actions"><button id="paste-and-import" class="button primary" type="button">Dán clipboard &amp; nhập bản nháp</button><button id="import-ai-json" class="button subtle" type="button">Nhập JSON đã dán</button><button id="clear-ai-json" class="button subtle" type="button">Xóa ô nhập</button></div>
             <p id="import-status" class="muted" role="status" aria-live="polite"></p>
           </div>
           <div id="drafts-list" class="draft-list"><p class="muted">Chưa có đề xuất chờ duyệt. Hãy gửi yêu cầu trong ChatGPT Web trước.</p></div>
