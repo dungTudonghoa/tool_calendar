@@ -173,6 +173,15 @@ systemctl --user enable --now tool-calendar-history-sync.timer
 systemctl --user list-timers tool-calendar-history-sync.timer
 ```
 
+The `tool-calendar-history-sync.service` file is a **systemd user oneshot
+job definition**, not a website, server or GUI. It sets the project working
+directory, loads the private `.env`, and runs
+`python -m tool_calendar.bridge history-refresh`. The matching `.timer`
+triggers that job daily. Neither file takes effect just by being committed to
+GitHub; the user must install the unit, enable the timer and keep the Fedora
+user service environment available. The existing `tool-calendar-web.service`
+is independent and continues to serve localhost web pages.
+
 The new timer runs at 00:30 Vietnam time, separately from the existing
 00:10 Sheets journal. This is a full six-month read each run (not a Calendar
 syncToken implementation); failed Google reads leave the local snapshot

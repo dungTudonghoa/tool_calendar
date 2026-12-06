@@ -115,3 +115,31 @@ sessions. Continue using the existing browser-based site; see
 [ADR 0013](docs/decisions/0013-six-month-local-web-sql.md).
 The existing app stays private on localhost and Google writes still require
 human confirmation.
+
+### FAQ — SQLite, chi phí và thêm người dùng
+
+**SQLite có đủ dùng, và có mất phí không?** Có. Với Tool Calendar chỉ một
+người dùng, lưu dữ liệu 6 tháng và truy vấn SQL trên cùng một máy, SQLite
+phù hợp: không cần database server, hỗ trợ index/transaction/WAL và backup.
+SQLite là phần mềm public-domain, **không thu phí bản quyền**:
+https://www.sqlite.org/copyright.html. Chi phí có thể phát sinh từ máy chạy,
+điện, sao lưu, mạng hoặc dịch vụ hosting; đó không phải phí SQLite. SQLite
+không thay thế cơ chế sao lưu định kỳ. Nếu về sau có nhiều luồng ghi đồng thời,
+cần đo tải trước khi cân nhắc PostgreSQL.
+
+**Nếu có thêm một người dùng thì có cần deploy không? Có thể miễn phí không?**
+Không nhất thiết. Nếu cả hai được phép xem **cùng một dữ liệu**, có thể tiếp
+tục để FastAPI/SQLite trên Fedora, sau một PR khác bổ sung xác thực và cổng
+truy cập riêng (ví dụ Tailscale Serve trong mạng riêng). Tailscale có gói
+Personal miễn phí cho nhu cầu cá nhân đủ điều kiện; xem điều kiện/giới hạn
+hiện hành tại https://tailscale.com/pricing. Nếu mỗi người có lịch và Sheets
+riêng, **ứng dụng hiện tại chưa hỗ trợ hai tài khoản tách dữ liệu**: cần thiết
+kế user/session, Google OAuth từng người, phân quyền, và cô lập dữ liệu trước
+khi cho họ đăng nhập. Không chỉ cần mở port hoặc dùng URL public.
+
+Có thể thử một số cloud host miễn phí, nhưng với SQLite **phải kiểm tra lưu
+trữ bền vững**. Ví dụ Render Free có filesystem tạm: SQLite có thể bị mất sau
+restart/redeploy, không phù hợp làm nơi lưu dữ liệu chính nếu thiếu dịch vụ
+lưu trữ bền vững hoặc quy trình phục hồi: https://render.com/docs/free.
+Trong phạm vi PR này vẫn **chỉ một người dùng, chỉ web localhost, không deploy
+Internet và không có Desktop App**.

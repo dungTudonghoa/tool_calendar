@@ -1,3 +1,8 @@
+# systemd USER oneshot service: launched by tool-calendar-history-sync.timer.
+# It reads Google Calendar/Sheets and updates only the local SQLite cache.
+# Installing a .service file alone does not schedule or start the job.
+# Not the FastAPI web service; it does not serve a page or call ChatGPT.
+# Replace __PROJECT_DIR__ during installation; keep .env and SQLite private.
 [Unit]
 Description=Tool Calendar - refresh rolling six-month local history (READ Google only)
 Wants=network-online.target
@@ -7,6 +12,7 @@ After=network-online.target
 Type=oneshot
 WorkingDirectory=__PROJECT_DIR__
 EnvironmentFile=__PROJECT_DIR__/.env
+# Does not write to Google. SQLite changes only after source reads succeed.
 ExecStart=__PROJECT_DIR__/.venv/bin/python -m tool_calendar.bridge history-refresh
 StandardOutput=journal
 StandardError=journal
