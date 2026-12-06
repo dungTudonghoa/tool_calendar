@@ -130,13 +130,13 @@ lessons for authorized ChatGPT Web Remote Desktop sessions.
 For data source interpretation, the December Google Sheet still has a known
 date-locale mismatch warning; do not infer performance from unknown values.
 
-## Optional six-month local history and desktop mode (review before rollout)
+## Optional six-month local history for the existing website (review before rollout)
 
 This feature is **opt-in**; neither merging the PR nor opening ChatGPT enables
-it. On Fedora, Tool Calendar remains bound to `127.0.0.1:8000`. The optional
-Chrome application-mode launcher is a private desktop window, **not** a native
-binary or public site, and it still requires the existing user systemd web
-service. The Remote Desktop Commander bridge continues to work.
+it. On Fedora, Tool Calendar remains a browser-only website bound to
+`127.0.0.1:8000`, served by the existing user systemd web service.
+The Remote Desktop Commander bridge continues to work; no desktop launcher
+or standalone application is installed.
 
 With the deployed venv and the private `.env` already configured:
 
@@ -147,7 +147,6 @@ cd /home/dungna/Documents/2.Code/tool_calendar
 .venv/bin/python -m tool_calendar.bridge tasks --from-day 2026-11-06 --to-day 2026-12-06
 .venv/bin/python -m tool_calendar.bridge performance --from-day 2026-11-06 --to-day 2026-12-06
 .venv/bin/python -m tool_calendar.bridge query --sql 'SELECT COUNT(*) AS total FROM calendar_events'
-bash deploy/install-desktop.sh
 ```
 
 `history-refresh` reads connected Google Calendar and the configured Google
@@ -188,7 +187,6 @@ The old `context` command remains bounded to about 7 KB. The new CLI does not
 silently upload all six months to ChatGPT or invoke a GPT API. For staged work,
 keep using the existing human-approved `stage --file` flow.
 
-Rollback: disable `tool-calendar-history-sync.timer`, delete the optional
-`~/.local/share/applications/tool-calendar.desktop` launcher if undesired,
-restore the private SQLite backup if necessary, and redeploy the previously
-approved code. Neither Google Calendar nor Sheets is modified by these steps.
+Rollback: disable `tool-calendar-history-sync.timer`, restore the private
+SQLite backup if necessary, and redeploy the previously approved code.
+Neither Google Calendar nor Sheets is modified by these steps.

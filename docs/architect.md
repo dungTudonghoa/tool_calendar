@@ -72,7 +72,7 @@ The single source of schedule truth is Google Calendar, so re-creating a second 
 
 See `docs/data-format.md`, `docs/api.md`, `docs/use-cases.md`, and ADRs under `docs/decisions/`.
 
-## Opt-in rolling history and local desktop bridge
+## Opt-in rolling history and browser-only SQL bridge
 
 `history_sync.py` reads the last six calendar months from enabled Calendars,
 retaining Tasks text and masking non-Tasks as busy. It also reads matching
@@ -84,4 +84,5 @@ Sheet tabs are reported as incomplete coverage rather than synthesized.
 local private DB through `bridge query`, plus task/performance summaries.
 There is no public SQL endpoint, OpenAI API token, ChatGPT session automation,
 or change to approval gates. A human may install the optional daily history
-timer and Chrome application-mode launcher after reviewing the PR.
+timer after reviewing the PR. The interface stays in the existing localhost
+browser; no desktop packaging or launcher is included.

@@ -110,8 +110,8 @@ After deploying an approved version, run
 `python -m tool_calendar.bridge history-refresh` to read six months into
 SQLite. `bridge tasks`, `bridge performance` and `bridge query` provide bounded
 local read-only retrieval for authorized ChatGPT Web Remote Desktop Commander
-sessions. `bash deploy/install-desktop.sh` installs a Chrome application-mode
-launcher on Fedora; see [deployment](docs/deployment.md) and
-[ADR 0013](docs/decisions/0013-six-month-local-desktop-sql.md).
+sessions. Continue using the existing browser-based site; see
+[deployment](docs/deployment.md) and
+[ADR 0013](docs/decisions/0013-six-month-local-web-sql.md).
 The existing app stays private on localhost and Google writes still require
 human confirmation.

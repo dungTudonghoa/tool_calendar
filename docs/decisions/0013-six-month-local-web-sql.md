@@ -7,7 +7,8 @@ Status: proposed, implemented in review branch; **not deployed**.
 A single selected-day snapshot held three days of events even though Calendar
 and Sheets had more. The user wants six calendar months of history while
 retaining the existing ChatGPT Web conversation and Remote Desktop Commander.
-The Fedora KDE machine already runs a loopback FastAPI service and has Chrome.
+The Fedora machine already runs a localhost FastAPI service. The user chose
+to keep only the browser-based interface and not develop a Desktop App.
 
 ## Decision
 
@@ -20,10 +21,10 @@ The Fedora KDE machine already runs a loopback FastAPI service and has Chrome.
   parameter binding. Offer `tasks` / `performance` before arbitrary SELECT.
 - Keep ChatGPT Web handoff via authorized Remote Desktop Commander. Avoid a
   public FastAPI/SQLite server, AI API token, and speculative browser automation.
-- Reuse existing Chrome with `--app` in a local desktop launcher; no Electron,
-  Tauri or additional runtime dependency.
-- New timer and launcher installation are explicit human actions; merging the
-  PR will not change an active service or production SQLite.
+- Keep the existing website at `http://127.0.0.1:8000/` as the only UI.
+  Do not ship desktop launchers, Electron, Tauri or Chrome app mode.
+- Installing the optional history timer is a separate human action; merging
+  the PR will not change an active service or production SQLite.
 
 ## Consequences
 
