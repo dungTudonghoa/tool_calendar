@@ -12,7 +12,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from datetime import date
+from datetime import date, datetime
+
+from .core import TIME_ZONE
 
 from .ai_drafts import list_drafts, stage_proposals
 from .context_builder import build_context
@@ -20,10 +22,12 @@ from .data_pipeline import refresh_day
 from .database import connect, db_path, import_legacy_once
 from .suggestions import approved_count
 from .learning import context_lessons
+from .history_sync import refresh_six_month_history
+from .sql_reader import query_readonly, task_history, performance_history
 from .local_env import load_local_env
 
 
-def main() -> None:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Tool Calendar local ChatGPT bridge")
     sub = parser.add_subparsers(dest="operation", required=True)
     for command in ("refresh", "context", "drafts"):
@@ -31,9 +35,24 @@ def main() -> None:
         p.add_argument("--day", required=True, type=date.fromisoformat)
     sub.add_parser("status")
     sub.add_parser("learning")
+    history = sub.add_parser("history-refresh", help="Read-only Google six-month backfill; local SQLite update")
+    history.add_argument("--day", type=date.fromisoformat, default=datetime.now(TIME_ZONE).date())
+    sql = sub.add_parser("query", help="Bounded read-only analytical SELECT")
+    sql.add_argument("--sql", required=True)
+    sql.add_argument("--params", default="[]", help="JSON positional parameters")
+    sql.add_argument("--limit", type=int, default=100)
+    for name in ("tasks", "performance"):
+        command = sub.add_parser(name)
+        command.add_argument("--from-day", type=date.fromisoformat, required=True)
+        command.add_argument("--to-day", type=date.fromisoformat, required=True)
+
     stage = sub.add_parser("stage")
     stage.add_argument("--file", required=True)
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args = _parser().parse_args()
     load_local_env()
     if args.operation == "refresh":
         output = refresh_day(args.day)
@@ -41,6 +60,14 @@ def main() -> None:
         output = build_context(args.day)
     elif args.operation == "drafts":
         output = {"items": list_drafts(args.day)}
+    elif args.operation == "history-refresh":
+        output = refresh_six_month_history(args.day)
+    elif args.operation == "query":
+        output = query_readonly(args.sql, json.loads(args.params), limit=args.limit)
+    elif args.operation == "tasks":
+        output = task_history(args.from_day, args.to_day)
+    elif args.operation == "performance":
+        output = performance_history(args.from_day, args.to_day)
     elif args.operation == "learning":
         output = context_lessons()
     elif args.operation == "status":

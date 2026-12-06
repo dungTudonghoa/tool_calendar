@@ -71,3 +71,18 @@ Learning: only explicit evaluations about actual outcomes support promoting repe
 The single source of schedule truth is Google Calendar, so re-creating a second full Calendar browser increases ambiguity. Browser UI has three screens; model reasoning lives in ChatGPT Web, deterministic input preparation and storage live in Python/SQLite, and humans remain responsible for approval. This reduces token/context pressure without claiming autonomous ChatGPT Web execution.
 
 See `docs/data-format.md`, `docs/api.md`, `docs/use-cases.md`, and ADRs under `docs/decisions/`.
+
+## Opt-in rolling history and browser-only SQL bridge
+
+`history_sync.py` reads the last six calendar months from enabled Calendars,
+retaining Tasks text and masking non-Tasks as busy. It also reads matching
+monthly Sheet tabs when available. It stages remote results in memory and
+commits them to SQLite atomically; only a completed read rotates out older
+local snapshots, drafts and historical learning evidence. Missing monthly
+Sheet tabs are reported as incomplete coverage rather than synthesized.
+`sql_reader.py` provides bounded, allowlisted SQLite SELECTs over an already
+local private DB through `bridge query`, plus task/performance summaries.
+There is no public SQL endpoint, OpenAI API token, ChatGPT session automation,
+or change to approval gates. A human may install the optional daily history
+timer after reviewing the PR. The interface stays in the existing localhost
+browser; no desktop packaging or launcher is included.

@@ -1,0 +1,13 @@
+# Optional USER timer for the oneshot history sync service.
+# Does nothing until installed and explicitly enabled by the user.
+# Separate from the existing 00:10 Calendar -> Sheets journal timer.
+[Unit]
+Description=Tool Calendar - refresh six-month cache daily
+
+[Timer]
+OnCalendar=*-*-* 00:30:00 Asia/Ho_Chi_Minh
+Persistent=true
+Unit=tool-calendar-history-sync.service
+
+[Install]
+WantedBy=timers.target
