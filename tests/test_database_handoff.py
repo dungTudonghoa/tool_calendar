@@ -107,6 +107,29 @@ def test_context_bounded_without_raw_notes():
         assert len(json.dumps(context, ensure_ascii=False).encode()) < 7000
 
 
+def test_context_counts_daily_capacity_and_blocks_pending_draft_time():
+    with isolated_data():
+        day = date(2099, 12, 5)
+        seed_calendar(day)
+        stage_proposals(day, [{
+            "kind": "new", "calendar_id": "tasks", "title": "Học C++",
+            "outcome": "Hoàn thành 1 bài tập C++",
+            "start": "2099-12-05T11:00:00+07:00",
+            "end": "2099-12-05T12:00:00+07:00",
+            "todos": ["Chọn bài", "Đọc cú pháp", "Viết code", "Chạy kiểm tra"],
+        }])
+        context = build_context(day)
+        assert context["daily_capacity"] == {
+            "limit": 5, "calendar_tasks": 1,
+            "pending_new_drafts": 1, "available_new_slots": 3,
+        }
+        assert context["pending_drafts"][0]["title"] == "Học C++"
+        assert "10:00-11:00" in context["free_slots_08_18"]
+        assert "11:00-12:00" not in context["free_slots_08_18"]
+        assert "12:00-18:00" in context["free_slots_08_18"]
+
+
+
 def test_staging_alone_never_writes_and_duplicate_apply_is_blocked():
     with isolated_data():
         day = date(2099, 12, 5)

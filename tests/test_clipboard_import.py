@@ -4,6 +4,10 @@ from __future__ import annotations
 import json
 from datetime import date
 from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -90,7 +94,36 @@ def test_clipboard_controls_present_and_prompt_not_rdc():
     js = client.get("/app.js").text
     assert 'id="ai-import-json"' in home
     assert 'id="import-ai-json"' in home
+    assert 'id="daily-priorities"' in home
+    assert 'id="capacity-summary"' in home
+    assert 'id="paste-and-import"' in home
+    assert "function normalizeCopiedJson(raw)" in js
+    assert "async function pasteAndImport()" in js
     assert "async function copyAiPrompt()" in js
     assert "Không dùng Remote Desktop Commander" in js
     assert "'/api/ai/drafts/import'" in js
     assert "'/api/ai/drafts/' + enc(draft.id) + '/apply'" in js
+
+
+def test_clipboard_json_recovers_encoded_spaces_and_line_slashes():
+    if not shutil.which("node"):
+        pytest.skip("Node.js is not installed")
+    path = Path(__file__).resolve().parents[1] / "src/tool_calendar/static/app.js"
+    browser = path.read_text(encoding="utf-8")
+    parser = "function normalizeCopiedJson(raw) {" + browser.split(
+        "function normalizeCopiedJson(raw) {", 1)[1].split(
+        "async function importAiJson()", 1)[0]
+    payload = json.dumps({"day": "2099-12-05", "items": [
+        _new(date(2099, 12, 5), "Học C++")]}, ensure_ascii=False)
+    script = "\n".join([
+        'const dayInput = { value: "2099-12-05" };',
+        parser,
+        "const original = " + json.dumps(payload) + ";",
+        "const noisy = '```json\\n' + original.replaceAll(',', ',' + " +
+        "String.fromCharCode(92) + '\\n&#x20;') + '\\n```';",
+        "const parsed = parseImportJson(noisy);",
+        "if (parsed.items.length !== 1 || parsed.items[0].title !== 'Học C++') " +
+        "throw new Error('Clipboard normalization failed');",
+    ])
+    subprocess.run(["node", "--input-type=module", "-e", script],
+                   check=True, capture_output=True, text=True)

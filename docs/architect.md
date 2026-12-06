@@ -4,7 +4,7 @@
 
 ## System purpose
 
-Tool Calendar is a **localhost-only data bridge for ChatGPT Web**, not a second Calendar manager and not a standalone AI model. It reads Google Calendar/Sheets into private SQLite, creates a bounded context, accepts proposals supplied through the authorised Remote Desktop Commander bridge, and exposes an explicit human approval step for Calendar changes. Approved work can later receive feedback for evidence-based learning.
+Tool Calendar is a **localhost-only data bridge for ChatGPT Web**, not a second Calendar manager and not a standalone AI model. It reads Google Calendar/Sheets into private SQLite, creates a bounded context, accepts proposals pasted from ChatGPT Web through its private browser clipboard flow (or the optional Remote Desktop Commander bridge), and exposes an explicit human approval step for Calendar changes. Approved work can later receive feedback for evidence-based learning.
 
 ## Current data flow
 
@@ -14,11 +14,11 @@ flowchart TD
   SHEET[Google Sheets - canonical work journal] -->|READ| INGEST
   INGEST --> DB[(Private SQLite)]
   DB --> CTX[Context Builder: limited day + evidence]
-  CTX -->|bridge context CLI| RDC[Remote Desktop Commander]
-  RDC <-->|user starts request| GPT[ChatGPT Web]
-  GPT -->|up to 5 tasks/day with 4 Todo each| RDC
-  RDC -->|bridge stage CLI| DRAFT[(SQLite draft: proposed)]
-  DRAFT --> WEB[Vanilla HTML/JS: review or reject]
+  CTX -->|copy prompt, capacity and priorities| WEB[Vanilla HTML/JS]
+  WEB <-->|human copy/paste JSON| GPT[ChatGPT Web]
+  GPT -->|up to 5 tasks/day with 4 Todo each| WEB
+  WEB -->|import drafts: local only| DRAFT[(SQLite draft: proposed)]
+  DRAFT -->|review or reject| WEB
   WEB -->|explicit approval only| API[FastAPI: stale / conflict / permission checks]
   API -->|WRITE after approval| CAL
   CAL -->|completed work can be rated| RATE[Human feedback on local site]
@@ -26,7 +26,7 @@ flowchart TD
   LEARN --> DB
 ```
 
-No browser feature logs in to ChatGPT or invokes an undocumented ChatGPT Web API. ChatGPT runs on demand in the existing chat, using Remote Desktop Commander to retrieve context and stage proposals. The local website does not autonomously invoke the model.
+No browser feature logs in to ChatGPT or invokes an undocumented ChatGPT Web API. ChatGPT runs on demand in the existing chat; the default website flow copies a bounded prompt and accepts pasted JSON directly into SQLite. Remote Desktop Commander remains optional. The website never invokes the model automatically.
 
 ## Runtime modules and responsibilities
 
@@ -52,7 +52,7 @@ Calendar: cache by `(calendar_id, day, event_id)`; expose bounded Tasks titles a
 
 Sheets: the configured December 2026 tab is read-only for analytic ingest. An explicit human efficiency rating of 100% marks a task done for later-day proposal filtering (conservative normalized-title match); it does not alter the original Calendar event. Aggregate assessed scheduled minutes and human-entered efficiency; blank column E means **unknown**. The source sheet has a known `en_US`/day-month ambiguity; surface the warning and review source data rather than silently treating ambiguous values as certain.
 
-Context: include up to 15 day-specific task titles, working-hour availability, recent aggregated efficiency and top validated learning lessons. Default bound is about **7 KB**, not a guaranteed token count. Remove excess items rather than injecting all raw Calendar/Sheet data.
+Context: include up to 15 day-specific task titles, working-hour availability after pending new draft windows, daily capacity (Calendar events and drafts), pending draft summaries, recent aggregated efficiency and top validated learning lessons. Default bound is about **7 KB**, not a guaranteed token count. Remove excess items rather than injecting all raw Calendar/Sheet data.
 
 Learning: only explicit evaluations about actual outcomes support promoting repeated Todo patterns. Approval/rejection alone is preference evidence, **not** successful completion. Confidence depends on evidence; users can delete evaluations and disable patterns. No ChatGPT fine-tuning is performed.
 

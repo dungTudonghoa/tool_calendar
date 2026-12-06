@@ -16,16 +16,16 @@
 
 ## UC-02 — Ask ChatGPT Web to propose tasks
 
-**Actor:** human and ChatGPT Web, with authorised Remote Desktop Commander.
+**Actor:** human and ChatGPT Web; Remote Desktop Commander is optional.
 
-1. Copy the predefined instruction from **Đề xuất & duyệt** and paste it into the connected ChatGPT Web conversation.
-2. ChatGPT requests `python -m tool_calendar.bridge refresh/context --day YYYY-MM-DD` through Remote Desktop Commander.
-3. ChatGPT reads only the bounded context and relevant, evidence-validated prior learning.
-4. ChatGPT chooses up to 5 tasks/day and prepares **exactly 4 short Todo actions per task**. Tasks marked **100% Hiệu suất** in Sheet on an earlier day are DONE and excluded; the staging endpoint rejects any repeat with the same normalized title.
-5. The authorised remote CLI receives a private chmod-600 JSON file and calls `bridge stage --file ...`.
-6. The website loads drafts from SQLite for human review.
+1. The website shows Calendar task count, pending new drafts and remaining new-task capacity, with draft time windows excluded from free slots.
+2. Optionally add current-day priorities (one per line). These are explicitly supplied by the human, not inferred from aggregated efficiency.
+3. Copy the combined request and bounded context into ChatGPT Web.
+4. ChatGPT considers grounded priorities and unfinished existing events, returning **at most 5 daily tasks**, with **exactly 4 short Todo actions per task**. Never fabricate tasks merely to reach 5. Tasks rated **100% Hiệu suất** on previous dates are excluded.
+5. Copy ChatGPT's JSON and use **Dán clipboard & nhập bản nháp**, or manually paste it and click **Nhập JSON đã dán**. Common ChatGPT rendering artifacts are normalized before JSON parsing.
+6. The import endpoint stages valid drafts in private SQLite only; the website scrolls to the review cards. Every Calendar write still requires an explicit user confirmation.
 
-**Exceptions:** cached calendar source not available => reject staging; invalid title, calendar, time or Todo count => reject with a validation error. **Staging is local-only**, never a Google write. The browser cannot directly call ChatGPT Web without the connected conversation.
+**Exceptions:** cached calendar source not available => reject staging; invalid title, calendar, time or Todo count => reject with a validation error. Clipboard permission denied => fall back to Ctrl+V. **Staging is local-only**, never a Google write. The browser does not call ChatGPT autonomously.
 
 ## UC-03 — Approve or decline a staged task
 
