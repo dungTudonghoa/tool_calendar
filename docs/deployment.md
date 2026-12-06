@@ -129,3 +129,66 @@ lessons for authorized ChatGPT Web Remote Desktop sessions.
 
 For data source interpretation, the December Google Sheet still has a known
 date-locale mismatch warning; do not infer performance from unknown values.
+
+## Optional six-month local history and desktop mode (review before rollout)
+
+This feature is **opt-in**; neither merging the PR nor opening ChatGPT enables
+it. On Fedora, Tool Calendar remains bound to `127.0.0.1:8000`. The optional
+Chrome application-mode launcher is a private desktop window, **not** a native
+binary or public site, and it still requires the existing user systemd web
+service. The Remote Desktop Commander bridge continues to work.
+
+With the deployed venv and the private `.env` already configured:
+
+```bash
+cd /home/dungna/Documents/2.Code/tool_calendar
+# Before the first run, make a private SQLite backup using Python's backup API.
+.venv/bin/python -m tool_calendar.bridge history-refresh
+.venv/bin/python -m tool_calendar.bridge tasks --from-day 2026-11-06 --to-day 2026-12-06
+.venv/bin/python -m tool_calendar.bridge performance --from-day 2026-11-06 --to-day 2026-12-06
+.venv/bin/python -m tool_calendar.bridge query --sql 'SELECT COUNT(*) AS total FROM calendar_events'
+bash deploy/install-desktop.sh
+```
+
+`history-refresh` reads connected Google Calendar and the configured Google
+spreadsheet, expands recurring/cross-midnight events, then atomically replaces
+the local six-calendar-month window and expires older rows. This command
+**never writes Google**. It requires at least one matching monthly sheet tab;
+if older tabs are missing, `sheet_coverage_partial=true` reports that Sheet
+history is incomplete (Calendar history can still be complete). The currently
+supported tab naming convention is `Tháng M (YYYY)`; a different template
+requires a separate mapping, not inventing historical data. The old daily
+Sheets *writer* remains December-2026-only; this PR does not change it.
+
+Once verified, a human may install the optional timer (do not enable it in the
+review worktree):
+
+```bash
+PROJECT_DIR=/home/dungna/Documents/2.Code/tool_calendar
+mkdir -p ~/.config/systemd/user
+sed "s|__PROJECT_DIR__|$PROJECT_DIR|g" deploy/tool-calendar-history-sync.service \
+  > ~/.config/systemd/user/tool-calendar-history-sync.service
+cp deploy/tool-calendar-history-sync.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now tool-calendar-history-sync.timer
+systemctl --user list-timers tool-calendar-history-sync.timer
+```
+
+The new timer runs at 00:30 Vietnam time, separately from the existing
+00:10 Sheets journal. This is a full six-month read each run (not a Calendar
+syncToken implementation); failed Google reads leave the local snapshot
+unchanged. Do not enable the timer before checking quota and the actual tabs.
+The local index remains a *cache*, not a replacement for the originals.
+
+The CLI `query` uses SQLite `mode=ro`, `query_only`, an authorizer allowlist
+and bounded resources; it deliberately does not expose a raw public API.
+`tasks` and `performance` are preferred over free SQL. All SQL responses may
+contain personal data and should only be requested in an authorized chat.
+The old `context` command remains bounded to about 7 KB. The new CLI does not
+silently upload all six months to ChatGPT or invoke a GPT API. For staged work,
+keep using the existing human-approved `stage --file` flow.
+
+Rollback: disable `tool-calendar-history-sync.timer`, delete the optional
+`~/.local/share/applications/tool-calendar.desktop` launcher if undesired,
+restore the private SQLite backup if necessary, and redeploy the previously
+approved code. Neither Google Calendar nor Sheets is modified by these steps.

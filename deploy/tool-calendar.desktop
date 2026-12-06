@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Tool Calendar
+Comment=Private calendar companion with ChatGPT Web bridge
+Exec=google-chrome --app=http://127.0.0.1:8000/
+Icon=x-office-calendar
+Terminal=false
+Categories=Office;ProjectManagement;
+StartupNotify=true

@@ -1,0 +1,10 @@
+[Unit]
+Description=Tool Calendar - refresh six-month cache daily
+
+[Timer]
+OnCalendar=*-*-* 00:30:00 Asia/Ho_Chi_Minh
+Persistent=true
+Unit=tool-calendar-history-sync.service
+
+[Install]
+WantedBy=timers.target

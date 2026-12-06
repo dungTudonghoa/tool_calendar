@@ -103,3 +103,15 @@ Additional documents: [requirements](docs/requirement.md),
 correct the docs; do not invent behavior. Explain **WHY** for decisions,
 keep Python functions ≤50 source lines, and let the human verify real
 machine changes and Google writes.
+
+### Six-month local history (optional, review before enabling)
+
+After deploying an approved version, run
+`python -m tool_calendar.bridge history-refresh` to read six months into
+SQLite. `bridge tasks`, `bridge performance` and `bridge query` provide bounded
+local read-only retrieval for authorized ChatGPT Web Remote Desktop Commander
+sessions. `bash deploy/install-desktop.sh` installs a Chrome application-mode
+launcher on Fedora; see [deployment](docs/deployment.md) and
+[ADR 0013](docs/decisions/0013-six-month-local-desktop-sql.md).
+The existing app stays private on localhost and Google writes still require
+human confirmation.

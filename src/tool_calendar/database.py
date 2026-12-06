@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS calendar_events (
   PRIMARY KEY(calendar_id, day, event_id)
 );
 CREATE INDEX IF NOT EXISTS calendar_by_day ON calendar_events(day);
+CREATE INDEX IF NOT EXISTS calendar_by_day_start ON calendar_events(day,start_at);
 CREATE TABLE IF NOT EXISTS calendar_snapshots (
   calendar_id TEXT NOT NULL, day TEXT NOT NULL, fetched_at TEXT NOT NULL,
   PRIMARY KEY(calendar_id, day)
@@ -45,6 +46,7 @@ CREATE TABLE IF NOT EXISTS sheet_rows (
   PRIMARY KEY(spreadsheet_id, tab_gid, row_index)
 );
 CREATE INDEX IF NOT EXISTS sheets_by_day ON sheet_rows(day);
+CREATE INDEX IF NOT EXISTS sheets_by_day_eff ON sheet_rows(day,efficiency);
 CREATE TABLE IF NOT EXISTS sheet_snapshots (
   spreadsheet_id TEXT NOT NULL, tab_gid INTEGER NOT NULL, fetched_at TEXT NOT NULL,
   PRIMARY KEY(spreadsheet_id, tab_gid)
