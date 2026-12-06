@@ -74,6 +74,10 @@ def _cached_inputs(day: date, days_back: int) -> dict[str, Any]:
             "SELECT tab_gid,fetched_at FROM sheet_snapshots")]
         mismatches = conn.execute(
             "SELECT value FROM meta WHERE key='sheet_date_mismatch_count'").fetchone()
+        drafts = [dict(r) for r in conn.execute(
+            "SELECT kind,title,start_at,end_at FROM ai_drafts "
+            "WHERE day=? AND status IN ('proposed','applying') "
+            "ORDER BY created_at LIMIT 10", (day.isoformat(),))]
         proposals = conn.execute(
             "SELECT count(*) FROM ai_drafts WHERE day=? AND status='proposed'",
             (day.isoformat(),)).fetchone()[0]
@@ -81,12 +85,18 @@ def _cached_inputs(day: date, days_back: int) -> dict[str, Any]:
     return {"events": events, "sources": sources, "metrics": metrics,
             "sheet_sources": sheet_sources,
             "mismatches": int(mismatches["value"]) if mismatches else 0,
-            "proposals": proposals, "completed": done}
+            "proposals": proposals, "drafts": drafts, "completed": done}
 
 
 def _context_payload(day: date, days_back: int, cached: dict) -> dict:
     events = cached["events"]
     completed = cached["completed"]
+    drafts = cached["drafts"]
+    calendar_count = len({(r["calendar_id"], r["event_id"])
+                          for r in events if r["title"] != "(Bận)"})
+    pending_new = sum(r["kind"] == "new" for r in drafts)
+    draft_windows = [{"start_at": r["start_at"], "end_at": r["end_at"],
+                      "all_day": False} for r in drafts if r["kind"] == "new"]
     tasks = [{
         "source_event_id": row["event_id"],
         "calendar_id": row["calendar_id"],
@@ -103,8 +113,14 @@ def _context_payload(day: date, days_back: int, cached: dict) -> dict:
         "calendar_cache": {"sources": len(cached["sources"]), "refreshed_at": [
             r["fetched_at"] for r in cached["sources"]][:3],
             "cached_events": len(events), "tasks_included": len(tasks)},
-        "free_slots_08_18": _busy_slots(events, day),
+        "free_slots_08_18": _busy_slots(events + draft_windows, day),
+        "daily_capacity": {"limit": 5, "calendar_tasks": calendar_count,
+                           "pending_new_drafts": pending_new,
+                           "available_new_slots": max(0, 5 - calendar_count - pending_new)},
         "tasks": tasks,
+        "pending_drafts": [{"kind": r["kind"], "title": r["title"][:160],
+                            "start": r["start_at"], "end": r["end_at"]}
+                           for r in drafts],
         "completed_tasks_do_not_recommend": completed[:50],
         "sheet_history": {"days_back": days_back, "refreshed_at": [
             r["fetched_at"] for r in cached["sheet_sources"]][:2],
@@ -130,6 +146,8 @@ def _bounded_context(result: dict, max_bytes: int) -> dict:
     while measure() > max_bytes and result["tasks"]:
         result["tasks"].pop()
         result["calendar_cache"]["tasks_included"] = len(result["tasks"])
+    while measure() > max_bytes and result["pending_drafts"]:
+        result["pending_drafts"].pop()
     while measure() > max_bytes and result["learning"]["validated_patterns"]:
         result["learning"]["validated_patterns"].pop()
     while measure() > max_bytes and result["completed_tasks_do_not_recommend"]:
