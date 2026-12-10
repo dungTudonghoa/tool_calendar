@@ -14,6 +14,7 @@ flowchart TD
   SHEET[Google Sheets - canonical work journal] -->|READ| INGEST
   INGEST --> DB[(Private SQLite)]
   DB --> CTX[Context Builder: limited day + evidence]
+  MONTH[Owner-entered monthly goals] --> DB
   CTX -->|copy prompt, capacity and priorities| WEB[Vanilla HTML/JS]
   WEB <-->|human copy/paste JSON| GPT[ChatGPT Web]
   GPT -->|up to 5 tasks/day with 4 Todo each| WEB
