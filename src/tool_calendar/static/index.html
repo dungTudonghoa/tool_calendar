@@ -49,7 +49,11 @@
             <p id="capacity-summary" class="data-status" role="status" aria-live="polite">Đang tính số vị trí trong ngày…</p>
             <label class="field" for="daily-priorities">Ưu tiên bổ sung hôm nay (tùy chọn, mỗi dòng một việc)
               <textarea id="daily-priorities" rows="3" maxlength="1200" placeholder="Ví dụ: Học C++; nghiên cứu một chủ đề; hoàn thiện báo cáo…"></textarea></label>
-            <p class="footnote">Chỉ thêm công việc mới khi có căn cứ từ mục tiêu bạn nhập; mục này không ghi vào Calendar hay Sheets.</p>
+            <p class="footnote">Nguồn việc mới: mục tiêu tháng và ưu tiên hôm nay; không tự ghi Google.</p>
+            <label class="field" for="monthly-goals-input">Mục tiêu tháng <span id="monthly-goals-label"></span> (mỗi dòng một mục tiêu)
+              <textarea id="monthly-goals-input" rows="8" maxlength="6000" placeholder="30 bài Reading IELTS&#10;Học C++ (LearnCpp)"></textarea></label>
+            <div class="actions"><button id="save-monthly-goals" class="button subtle" type="button">Lưu mục tiêu tháng vào SQLite</button>
+              <span id="monthly-goals-status" class="muted" role="status" aria-live="polite"></span></div>
             <div class="actions">
               <button id="copy-ai-prompt" class="button primary" type="button">2. Sao chép context + yêu cầu</button>
               <a class="button subtle" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Mở ChatGPT Web ↗</a>

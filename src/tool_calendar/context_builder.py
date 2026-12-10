@@ -81,11 +81,15 @@ def _cached_inputs(day: date, days_back: int) -> dict[str, Any]:
         proposals = conn.execute(
             "SELECT count(*) FROM ai_drafts WHERE day=? AND status='proposed'",
             (day.isoformat(),)).fetchone()[0]
+        month = day.strftime("%Y-%m")
+        month_goals = [r["title"] for r in conn.execute(
+            "SELECT title FROM monthly_goals WHERE month=? ORDER BY position", (month,))]
         done = completed_titles(conn, day)
     return {"events": events, "sources": sources, "metrics": metrics,
             "sheet_sources": sheet_sources,
             "mismatches": int(mismatches["value"]) if mismatches else 0,
-            "proposals": proposals, "drafts": drafts, "completed": done}
+            "proposals": proposals, "drafts": drafts, "completed": done,
+            "monthly_goals": month_goals}
 
 
 def _context_payload(day: date, days_back: int, cached: dict) -> dict:
@@ -102,8 +106,7 @@ def _context_payload(day: date, days_back: int, cached: dict) -> dict:
         "calendar_id": row["calendar_id"],
         "title": row["title"][:160],
         "start": row["start_at"], "end": row["end_at"],
-        "all_day": bool(row["all_day"]),
-        "category": category_of(row["title"]),
+        "all_day": bool(row["all_day"]), "category": category_of(row["title"]),
     } for row in events if row["title"] != "(Bận)"
       and not is_completed(row["title"], completed)][:15]
     return {
@@ -118,6 +121,9 @@ def _context_payload(day: date, days_back: int, cached: dict) -> dict:
                            "pending_new_drafts": pending_new,
                            "available_new_slots": max(0, 5 - calendar_count - pending_new)},
         "tasks": tasks,
+        "monthly_goals": {"month": day.strftime("%Y-%m"),
+            "source": "user-entered private SQLite",
+            "items": cached["monthly_goals"], "total": len(cached["monthly_goals"])},
         "pending_drafts": [{"kind": r["kind"], "title": r["title"][:160],
                             "start": r["start_at"], "end": r["end_at"]}
                            for r in drafts],
@@ -125,8 +131,7 @@ def _context_payload(day: date, days_back: int, cached: dict) -> dict:
         "sheet_history": {"days_back": days_back, "refreshed_at": [
             r["fetched_at"] for r in cached["sheet_sources"]][:2],
             **_summary(cached["metrics"])},
-        "sheet_date_warning": {
-            "inferred_december_dates": cached["mismatches"],
+        "sheet_date_warning": {"inferred_december_dates": cached["mismatches"],
             "needs_source_locale_review": bool(cached["mismatches"])},
         "approved_todo_examples_count": approved_count(),
         "learning": context_lessons(),
@@ -142,16 +147,21 @@ def _context_payload(day: date, days_back: int, cached: dict) -> dict:
 def _bounded_context(result: dict, max_bytes: int) -> dict:
     def measure() -> int:
         return len(json.dumps(result, ensure_ascii=False).encode())
+    # Reserve enough bytes for context size and estimate metadata added below.
+    budget = max_bytes - 64
     # Remove details before hitting the cap; the minimum schema remains stable.
-    while measure() > max_bytes and result["tasks"]:
+    while measure() > budget and result["tasks"]:
         result["tasks"].pop()
         result["calendar_cache"]["tasks_included"] = len(result["tasks"])
-    while measure() > max_bytes and result["pending_drafts"]:
+    while measure() > budget and result["pending_drafts"]:
         result["pending_drafts"].pop()
-    while measure() > max_bytes and result["learning"]["validated_patterns"]:
+    while measure() > budget and result["learning"]["validated_patterns"]:
         result["learning"]["validated_patterns"].pop()
-    while measure() > max_bytes and result["completed_tasks_do_not_recommend"]:
+    while measure() > budget and result["completed_tasks_do_not_recommend"]:
         result["completed_tasks_do_not_recommend"].pop()
+    while measure() > budget and result["monthly_goals"]["items"]:
+        result["monthly_goals"]["items"].pop()
+    result["monthly_goals"]["included"] = len(result["monthly_goals"]["items"])
     result["context_bytes"] = measure()
     result["token_estimate_not_exact"] = (result["context_bytes"] + 2) // 3
     result["context_limit_bytes"] = max_bytes

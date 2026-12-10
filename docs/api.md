@@ -205,3 +205,10 @@ upstream failures return a generic 502. The distinct
 ### Clipboard import without Remote Desktop Commander
 
 The browser's **Copy context + prompt** button reads the cached bounded context and a writable target Calendar ID, then copies a structured ChatGPT request. The user pastes it into ChatGPT Web, copies the JSON reply into the import textarea, and clicks **Import JSON**. The backend calls the same validated `stage_proposals` logic as the trusted bridge CLI. Import remains subject to the 5-total-daily-task rule and all snapshot/4-Todo/timezone checks. It never calls Google write APIs. Only a distinct human-confirmed **apply** call can write Google Calendar. Keep the backend bound to loopback.
+
+## Monthly goals
+GET /api/monthly-goals?month=YYYY-MM reads a list of goals from private SQLite.
+PUT /api/monthly-goals?month=YYYY-MM accepts JSON {"items":["Học C++"]} to
+replace that month’s list (0–30 unique titles, 1–180 characters each).
+PUT requires the existing mutation header; neither route writes Google.
+The bounded daily context includes monthly_goals only for the selected month.

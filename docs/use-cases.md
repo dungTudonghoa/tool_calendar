@@ -88,3 +88,10 @@ The backend still exposes legacy goal, planner, copy/enrich endpoints. They are 
 - No OpenAI API requirement and no second login to ChatGPT in the browser.
 - No Google Tasks item synchronization or completion inference from scheduling.
 - No public Internet exposure of the local single-user FastAPI instance.
+
+## Daily proposals from monthly goals
+In Đề xuất & duyệt, select a date, enter one monthly goal per line, and save.
+When ChatGPT's prompt is copied, those month-specific goals complement
+same-day priorities, existing events and free slots. ChatGPT may derive
+measurable short tasks but must not infer progress or fill ungrounded slots.
+Every staged suggestion remains subject to explicit Google write approval.

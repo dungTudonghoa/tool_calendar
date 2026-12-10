@@ -28,6 +28,7 @@ from .ai import suggest_four_steps
 from .suggestions import approved_count, choose_outline, remember_approved
 from .ai_drafts import apply_draft, dismiss_draft, edit_draft, list_drafts, preflight_draft, stage_proposals
 from .context_builder import build_context
+from .monthly_goals import list_monthly_goals, save_monthly_goals
 from .data_pipeline import refresh_day
 from .database import connect
 from .learning import (
@@ -112,6 +113,10 @@ class SheetSyncInput(BaseModel):
 class DraftImport(BaseModel):
     day: date
     items: list[dict[str, Any]] = Field(min_length=1, max_length=5)
+
+
+class MonthlyGoalsInput(BaseModel):
+    items: list[str] = Field(max_length=30)
 
 
 class DraftEdit(BaseModel):
@@ -545,6 +550,23 @@ def remember_todo(payload: RememberTodo) -> dict[str, bool]:
     except Exception as exc:
         raise api_error(exc) from exc
 
+
+
+@app.get("/api/monthly-goals")
+def monthly_goals_read(month: str) -> dict[str, Any]:
+    try:
+        return {"month": month, "items": list_monthly_goals(month)}
+    except Exception as exc:
+        raise api_error(exc) from exc
+
+
+@app.put("/api/monthly-goals")
+def monthly_goals_write(month: str, payload: MonthlyGoalsInput) -> dict[str, Any]:
+    """Only user-initiated local SQLite changes; never writes Google."""
+    try:
+        return {"month": month, "items": save_monthly_goals(month, payload.items)}
+    except Exception as exc:
+        raise api_error(exc) from exc
 
 
 @app.get("/api/data/context")
