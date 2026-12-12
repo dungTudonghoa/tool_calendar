@@ -19,9 +19,9 @@
 **Actor:** human and ChatGPT Web; Remote Desktop Commander is optional.
 
 1. The website shows Calendar task count, pending new drafts and remaining new-task capacity, with draft time windows excluded from free slots.
-2. Optionally add current-day priorities (one per line). These are explicitly supplied by the human, not inferred from aggregated efficiency.
-3. Copy the combined request and bounded context into ChatGPT Web.
-4. ChatGPT considers grounded priorities and unfinished existing events, returning **at most 5 daily tasks**, with **exactly 4 short Todo actions per task**. Never fabricate tasks merely to reach 5. Tasks rated **100% Hiệu suất** on previous dates are excluded.
+2. Add current-day priorities (one per line). Browser localStorage retains them **by selected date** on that browser; they have precedence over generic monthly goals, and are not inferred from aggregated efficiency.
+3. Click **Sao chép yêu cầu & mở ChatGPT**: the site assembles a full prompt, displays it for review, copies it to the clipboard, and opens ChatGPT in a new tab. The human pastes with Ctrl+V; ChatGPT Web is not automatically prefilled and the prompt is never embedded in a URL. **Chỉ sao chép yêu cầu** is the manual alternative.
+4. ChatGPT must consider direct same-day priorities in their entered order **before** unfinished existing events and monthly goals, returning **at most 5 daily tasks**, with **exactly 4 short Todo actions per task**. Never fabricate tasks merely to reach 5. Tasks rated **100% Hiệu suất** on previous dates are excluded.
 5. Copy ChatGPT's JSON and use **Dán clipboard & nhập bản nháp**, or manually paste it and click **Nhập JSON đã dán**. Common ChatGPT rendering artifacts are normalized before JSON parsing.
 6. The import endpoint stages valid drafts in private SQLite only; the website scrolls to the review cards. Every Calendar write still requires an explicit user confirmation.
 

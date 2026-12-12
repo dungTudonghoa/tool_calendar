@@ -38,7 +38,7 @@ Never commit the spreadsheet ID, OAuth token or local `.env` to GitHub.
 ### Daily workflow — no Remote Desktop Commander needed
 
 1. Open Tool Calendar and choose the day; click **Chuẩn bị dữ liệu** (Google READ only).
-2. Click **Sao chép context + yêu cầu** once; paste it into your existing ChatGPT Web chat.
+2. Enter today’s specific priorities (automatically retained for that selected date on this browser). Click **Sao chép yêu cầu & mở ChatGPT**; the site copies the full prompt, shows a reviewable preview and opens a new ChatGPT tab. **Paste with Ctrl+V**. ChatGPT Web cannot be reliably prefilled by opening its home URL. Direct day priorities outrank monthly goals. The prompt is never included in the URL.
 3. Copy the JSON response and paste into **Dán kết quả JSON từ ChatGPT**. Click **Nhập JSON & xem đề xuất**. This stages only local SQLite drafts and validates at most five tasks per day and four Todo steps per task.
 4. Review/edit each draft and click **Duyệt & ghi Calendar**. This is the only approval action that can write Google.
 5. Record actual results in **Vòng tự học**. ChatGPT receives evidence-based lessons next time.
