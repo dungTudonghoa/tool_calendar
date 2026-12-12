@@ -100,6 +100,15 @@ def test_clipboard_controls_present_and_prompt_not_rdc():
     assert "function normalizeCopiedJson(raw)" in js
     assert "async function pasteAndImport()" in js
     assert "async function copyAiPrompt()" in js
+    assert 'id="open-chatgpt"' in home
+    assert 'id="ai-prompt-preview"' in home
+    assert 'href="https://chatgpt.com/"' not in home
+    assert "async function openChatGpt()" in js
+    assert "saveDailyPriorities" in js
+    assert "loadDailyPriorities" in js
+    assert "Ưu tiên cao nhất các việc tôi ghi trực tiếp" in js
+    assert "monthly_goals.items của đúng tháng làm nguồn phụ" in js
+    assert "Không được tự chọn mục tiêu tháng" in js
     assert "Không dùng Remote Desktop Commander" in js
     assert "'/api/ai/drafts/import'" in js
     assert "'/api/ai/drafts/' + enc(draft.id) + '/apply'" in js
